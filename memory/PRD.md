@@ -28,6 +28,7 @@ Build an Afrikaans reading education web app to help learners improve reading sk
 ### Parent/Guardian
 - Provides permission for registration
 - Monitors child's progress
+- Receives WhatsApp notifications about progress
 
 ### School Administrator
 - Registers school for bulk learner access
@@ -40,6 +41,7 @@ Build an Afrikaans reading education web app to help learners improve reading sk
 - Monitors all learner progress
 - Generates AI content when needed
 - Creates invitation codes and school codes for new learners
+- Sends progress reports and billing reminders
 
 ## Core Requirements (Static)
 
@@ -49,8 +51,8 @@ Build an Afrikaans reading education web app to help learners improve reading sk
 - [x] Learner login
 - [x] JWT-based authentication
 - [x] Invitation code system for controlled registration
-- [x] **NEW: Show/hide password toggle on login and registration**
-- [x] **NEW: School registration with school codes**
+- [x] Show/hide password toggle on login and registration
+- [x] School registration with school codes
 
 ### Reading Level Test
 - [x] Initial assessment on registration
@@ -58,19 +60,52 @@ Build an Afrikaans reading education web app to help learners improve reading sk
 - [x] Automatic grade level assignment (20 WPM per grade)
 
 ### Exercises
-- [x] Comprehension (read text, answer questions)
-- [x] Reading Aloud (record audio, AI analysis)
-- [x] Listening (admin-uploaded audio)
-- [x] Spelling (word lists)
+- [x] **Comprehension (Begripstoets)** - read text, answer questions
+  - Multiple choice OR typed answer support
+  - Auto-grading against correct answers
+- [x] **Reading Aloud (Hardoplees)** - record audio, AI analysis
+  - WPM calculation
+  - Level determination
+- [x] **Listening (Luistertoets)** - admin-uploaded audio
+  - Questions with multiple choice OR typed answers
+  - Audio playback for learners
+- [x] **Spelling** - word lists with audio
 
 ### Content Management (Admin)
-- [x] Manual text upload
+- [x] Manual text upload with questions
+- [x] **Question Builder**: Add questions with:
+  - Question text
+  - Type: Multiple Choice or Typed Answer
+  - Multiple choice options
+  - Correct answer
+  - Points per question
+- [x] **Audio Upload**: For listening/spelling tests
+  - Admin records and uploads their own reading
+  - Audio attached to specific texts
 - [x] AI text generation (GPT-5.2 via Emergent)
-- [x] Audio upload for listening tests
 - [x] Delete texts
 - [x] Invitation code management
-- [x] **NEW: School registration management**
-- [x] **NEW: School code generation (SCH-XXXXXX format)**
+- [x] School registration management
+- [x] School code generation (SCH-XXXXXX format)
+
+### Individual Learner Management (Admin)
+- [x] **Detailed Learner View**:
+  - Contact details (email, WhatsApp, phone)
+  - Edit contact information
+  - Stats (exercises completed, average score, WPM)
+  - Recent results history
+- [x] **Notification Generator**:
+  - Progress Report (pre-formatted)
+  - Billing Reminder (pre-formatted)
+  - Custom Message
+  - Copy button for WhatsApp sending
+  - No Twilio required - admin copies and sends manually
+
+### Auto-Grading System
+- [x] All answers checked against correct answers
+- [x] Score calculation based on correct/incorrect
+- [x] Points system per question
+- [x] Immediate feedback on submission
 
 ### Progress Tracking
 - [x] Learner dashboard with stats
@@ -88,7 +123,7 @@ Build an Afrikaans reading education web app to help learners improve reading sk
 
 ### January 2026
 - Complete authentication system
-- Invitation code system for controlled learner registration
+- Basic invitation code system
 - Reading test submission and level calculation
 - Text CRUD operations
 - AI text generation endpoint
@@ -97,55 +132,40 @@ Build an Afrikaans reading education web app to help learners improve reading sk
 - Exercise submission and scoring
 - Progress tracking APIs
 - Stripe checkout integration
-- Subscription status checking
-- Responsive landing page in Afrikaans
-- Diverse South African imagery
-- Registration flow with parent permission
-- Login (admin/learner tabs)
-- Reading level test interface
-- Learner dashboard with progress
-- All 4 exercise types
-- Audio recording for reading aloud
-- Admin dashboard with tabs
-- Subscription/payment page
-- Mobile-first design with bottom navigation
 
-### February 24, 2026
-- **Show/Hide Password Toggle**: Eye icon on password fields to reveal/hide password
+### February 24, 2026 (Session 1)
+- **Show/Hide Password Toggle**: Eye icon on password fields
 - **School Registration System**: 
-  - New "Skool" tab on registration page
-  - School registration form with: school name, contact person, email, WhatsApp, phone, principal contact, estimated learners
-  - Schools management tab in admin dashboard
-  - School code generation (SCH-XXXXXX format) for bulk learner registration
-  - School codes can be used by multiple learners (configurable limit: 50-1000)
-- **Improved Navigation**: Better routing after registration
+  - School registration form
+  - Schools management tab in admin
+  - School codes (SCH-XXXXXX format)
 
-## Scalability / Concurrent Access
-- The platform is built on FastAPI + MongoDB which can handle **hundreds to thousands of concurrent users**
-- Each school gets a unique code that their learners can share
-- No practical limit on simultaneous learner sessions
-
-## How to Use
-
-### For Individual Learners
-1. Get an invitation code from admin
-2. Go to register page → Leerder tab
-3. Enter code and fill in details
-4. Complete reading test
-5. Start exercises
-
-### For Schools
-1. Go to register page → Skool tab
-2. Fill in school details (name, contacts, estimated learners)
-3. Admin will approve and generate a school code (SCH-XXXXXX)
-4. Share this code with all learners at your school
-5. Each learner registers with same code
-
-### For Admin
-1. Login at /login → Admin tab
-2. View Schools tab to see pending registrations
-3. Generate school codes for approved schools
-4. Monitor learners and progress
+### February 24, 2026 (Session 2)
+- **Enhanced Text Creation**:
+  - Question builder with multiple choice/typed answers
+  - Points per question
+  - Preview questions in text list
+- **Audio Upload for Listening/Spelling**:
+  - Upload audio for specific texts
+  - Audio playback on text cards
+- **Individual Learner Detail View**:
+  - Full profile with contact details
+  - Editable contact information
+  - Stats cards (exercises, average, WPM)
+  - Results history
+- **WhatsApp Notification Generator**:
+  - Progress report template
+  - Billing reminder template
+  - Custom message option
+  - Copy button for easy WhatsApp sending
+- **Auto-Grading System**:
+  - Answers checked against correct answers
+  - Score calculation with points system
+  - Graded feedback returned to learner
+- **Enhanced Exercise Interface**:
+  - Multiple choice questions display
+  - Typed answer support
+  - Audio player for listening tests
 
 ## Technical Stack
 - **Frontend:** React 18, Tailwind CSS, Framer Motion, Sonner
@@ -159,6 +179,25 @@ Build an Afrikaans reading education web app to help learners improve reading sk
 - Email: admin@leesisduidelik.co.za
 - Password: Admin123!
 
+## API Endpoints (New)
+
+### Learner Management
+- `GET /api/learners/{id}` - Get detailed learner info
+- `PUT /api/learners/{id}` - Update contact details
+
+### Notifications
+- `POST /api/notifications/generate` - Generate WhatsApp message
+- `GET /api/notifications` - Get all notifications
+
+### Audio
+- `POST /api/texts/{id}/audio` - Upload audio for text
+- `GET /api/audio/text/{filename}` - Serve audio file
+
+## Scalability
+- Hundreds to thousands of concurrent users supported
+- MongoDB for horizontal scaling
+- School codes for bulk registration
+
 ## Prioritized Backlog
 
 ### P0 (Critical) - DONE
@@ -167,13 +206,15 @@ Build an Afrikaans reading education web app to help learners improve reading sk
 - [x] Basic exercises
 - [x] Payment integration
 - [x] School registration system
-- [x] Password visibility toggle
+- [x] Question builder with auto-grading
+- [x] Audio upload for listening tests
+- [x] Individual learner management
+- [x] WhatsApp notification generator
 
 ### P1 (High Priority)
-- [ ] Admin audio upload UI improvements
-- [ ] Listening test audio playback integration
-- [ ] Better answer validation for exercises
-- [ ] Comprehension question parsing from AI responses
+- [ ] More Afrikaans content
+- [ ] Reading aloud exercise improvements
+- [ ] Comprehension question AI generation
 
 ### P2 (Medium Priority)
 - [ ] Gamification (badges, streaks)
@@ -188,8 +229,8 @@ Build an Afrikaans reading education web app to help learners improve reading sk
 - [ ] Leaderboards
 
 ## Next Steps
-1. Test school registration flow with real schools
-2. Upload more Afrikaans content
-3. Record native audio for listening tests
+1. Upload real Afrikaans content with questions
+2. Record native Afrikaans audio for listening tests
+3. Test school registration with real schools
 4. Monitor subscription conversions
 5. Gather feedback for improvements
