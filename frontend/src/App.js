@@ -1876,37 +1876,7 @@ const AdminDashboard = ({ onLogout }) => {
 
           {/* Learners Tab */}
           {activeTab === "learners" && (
-            <div className="space-y-4">
-              <h2 className="font-heading text-lg font-bold">Alle Leerders</h2>
-              {learners.length === 0 ? (
-                <Card><p className="text-text-muted">Geen leerders geregistreer nie</p></Card>
-              ) : (
-                learners.map(l => (
-                  <Card key={l.learner.id} testId={`learner-${l.learner.id}`}>
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-semibold">{l.learner.name} {l.learner.surname}</h3>
-                        <p className="text-sm text-text-muted">
-                          Graad {l.learner.current_reading_level || l.learner.grade} | 
-                          {l.exercises_completed} oefeninge | 
-                          {l.average_score}% gemiddeld
-                        </p>
-                      </div>
-                      <div className={`px-3 py-1 rounded-full text-sm font-medium ${
-                        l.subscription?.active 
-                          ? "bg-primary-100 text-primary-700" 
-                          : "bg-slate-100 text-text-muted"
-                      }`}>
-                        {l.subscription?.type === "trial" && "Proef"}
-                        {l.subscription?.type === "monthly" && "Maandeliks"}
-                        {l.subscription?.type === "lifetime" && "Lewenslank"}
-                        {!l.subscription?.active && "Onaktief"}
-                      </div>
-                    </div>
-                  </Card>
-                ))
-              )}
-            </div>
+            <LearnersTab learners={learners} setLearners={setLearners} />
           )}
 
           {/* Texts Tab */}
