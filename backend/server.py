@@ -84,7 +84,16 @@ class TextCreate(BaseModel):
     title: str
     content: str
     grade_level: int = Field(ge=1, le=7)
-    text_type: str  # comprehension, reading, spelling
+    text_type: str  # comprehension, reading, spelling, listening
+    questions: Optional[List[Dict[str, Any]]] = None  # List of questions with answers
+    audio_url: Optional[str] = None  # URL for admin-recorded audio (listening/spelling)
+
+class QuestionCreate(BaseModel):
+    question_text: str
+    question_type: str  # multiple_choice, typed
+    options: Optional[List[str]] = None  # For multiple choice
+    correct_answer: str
+    points: int = 10
 
 class TextGenerateRequest(BaseModel):
     grade_level: int = Field(ge=1, le=7)
