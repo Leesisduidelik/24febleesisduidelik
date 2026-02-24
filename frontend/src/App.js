@@ -1,53 +1,1725 @@
-import { useEffect } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { BrowserRouter, Routes, Route, useNavigate, Navigate } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
+import { Toaster, toast } from "sonner";
+import confetti from "canvas-confetti";
 import axios from "axios";
+import {
+  BookOpen, Mic, Headphones, Edit3, Home, User, Award, 
+  LogOut, Settings, Users, FileText, Upload, ChevronRight,
+  Play, Pause, Check, X, Timer, Star, TrendingUp, Volume2,
+  CreditCard, Menu, ArrowLeft
+} from "lucide-react";
+import "@/index.css";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
+// Auth Context
+const useAuth = () => {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    helloWorldApi();
+    const token = localStorage.getItem("token");
+    if (token) {
+      axios.get(`${API}/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      .then(res => {
+        setUser(res.data);
+        setLoading(false);
+      })
+      .catch(() => {
+        localStorage.removeItem("token");
+        setLoading(false);
+      });
+    } else {
+      setLoading(false);
+    }
   }, []);
 
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
+  const login = async (type, credentials) => {
+    const endpoint = type === "admin" ? "/auth/admin/login" : "/auth/learner/login";
+    const res = await axios.post(`${API}${endpoint}`, credentials);
+    localStorage.setItem("token", res.data.access_token);
+    const userRes = await axios.get(`${API}/auth/me`, {
+      headers: { Authorization: `Bearer ${res.data.access_token}` }
+    });
+    setUser(userRes.data);
+    return res.data;
+  };
+
+  const register = async (data) => {
+    const res = await axios.post(`${API}/auth/learner/register`, data);
+    localStorage.setItem("token", res.data.access_token);
+    const userRes = await axios.get(`${API}/auth/me`, {
+      headers: { Authorization: `Bearer ${res.data.access_token}` }
+    });
+    setUser(userRes.data);
+    return res.data;
+  };
+
+  const logout = () => {
+    localStorage.removeItem("token");
+    setUser(null);
+  };
+
+  return { user, loading, login, register, logout, setUser };
+};
+
+// API Helper
+const api = axios.create({ baseURL: API });
+api.interceptors.request.use(config => {
+  const token = localStorage.getItem("token");
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+// Components
+const PageTransition = ({ children }) => (
+  <motion.div
+    initial={{ opacity: 0, y: 10 }}
+    animate={{ opacity: 1, y: 0 }}
+    exit={{ opacity: 0, y: -10 }}
+    transition={{ duration: 0.3 }}
+  >
+    {children}
+  </motion.div>
+);
+
+const Card = ({ children, className = "", onClick, testId }) => (
+  <motion.div
+    whileHover={{ y: -4, boxShadow: "0 8px 30px -12px rgba(0,0,0,0.15)" }}
+    className={`card ${className}`}
+    onClick={onClick}
+    data-testid={testId}
+  >
+    {children}
+  </motion.div>
+);
+
+const Button = ({ children, variant = "primary", className = "", disabled, onClick, testId, type = "button" }) => (
+  <motion.button
+    whileHover={{ scale: disabled ? 1 : 1.02 }}
+    whileTap={{ scale: disabled ? 1 : 0.98 }}
+    className={`${variant === "primary" ? "btn-primary" : "btn-secondary"} ${className} ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
+    disabled={disabled}
+    onClick={onClick}
+    data-testid={testId}
+    type={type}
+  >
+    {children}
+  </motion.button>
+);
+
+const Input = ({ label, error, testId, ...props }) => (
+  <div className="mb-4">
+    {label && <label className="block text-sm font-semibold text-text-secondary mb-2">{label}</label>}
+    <input className={`input-field ${error ? "border-accent-500" : ""}`} data-testid={testId} {...props} />
+    {error && <p className="text-accent-500 text-sm mt-1">{error}</p>}
+  </div>
+);
+
+const ProgressBar = ({ value, max = 100, label }) => (
+  <div className="mb-4">
+    {label && <div className="flex justify-between mb-2">
+      <span className="text-sm font-medium text-text-secondary">{label}</span>
+      <span className="text-sm font-bold text-primary-500">{Math.round((value/max)*100)}%</span>
+    </div>}
+    <div className="progress-bar">
+      <motion.div 
+        className="progress-bar-fill" 
+        initial={{ width: 0 }}
+        animate={{ width: `${(value/max)*100}%` }}
+        transition={{ duration: 0.5, ease: "easeOut" }}
+      />
     </div>
+  </div>
+);
+
+// Landing Page
+const LandingPage = () => {
+  const navigate = useNavigate();
+  
+  return (
+    <PageTransition>
+      <div className="min-h-screen bg-background">
+        {/* Hero Section */}
+        <div className="relative overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-br from-primary-50 to-secondary-50 opacity-50" />
+          <div className="max-w-6xl mx-auto px-4 py-16 relative">
+            <motion.div 
+              className="text-center"
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6 }}
+            >
+              <h1 className="font-heading text-4xl md:text-6xl font-bold text-text-primary mb-6">
+                Lees is <span className="text-primary-500">Duidelik</span>
+              </h1>
+              <p className="text-lg md:text-xl text-text-secondary max-w-2xl mx-auto mb-8">
+                Help jou kind om beter te lees met interaktiewe oefeninge in Afrikaans. 
+                Van begripstoetse tot hardoplees – ons maak lees pret!
+              </p>
+              <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                <Button onClick={() => navigate("/register")} testId="register-btn">
+                  Begin Nou – Gratis Proeftydperk
+                </Button>
+                <Button variant="secondary" onClick={() => navigate("/login")} testId="login-btn">
+                  Meld Aan
+                </Button>
+              </div>
+            </motion.div>
+            
+            <motion.div 
+              className="mt-12 relative"
+              initial={{ opacity: 0, y: 50 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.2 }}
+            >
+              {/* Cartoon illustration hero */}
+              <div className="bg-gradient-to-br from-primary-100 via-secondary-100 to-accent-100 rounded-3xl shadow-2xl mx-auto max-w-3xl w-full p-8 md:p-12">
+                <div className="flex flex-col md:flex-row items-center justify-center gap-8">
+                  <div className="text-center">
+                    <div className="text-8xl md:text-9xl mb-4">📚</div>
+                    <p className="text-xl font-heading font-bold text-primary-600">Lees</p>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-8xl md:text-9xl mb-4">🎧</div>
+                    <p className="text-xl font-heading font-bold text-secondary-600">Luister</p>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-8xl md:text-9xl mb-4">✍️</div>
+                    <p className="text-xl font-heading font-bold text-accent-600">Skryf</p>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-8xl md:text-9xl mb-4">⭐</div>
+                    <p className="text-xl font-heading font-bold text-purple-600">Groei</p>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        </div>
+
+        {/* Features */}
+        <div className="max-w-6xl mx-auto px-4 py-16">
+          <h2 className="font-heading text-3xl md:text-4xl font-bold text-center mb-12">
+            Hoe Werk Dit?
+          </h2>
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              { icon: BookOpen, title: "Begripstoetse", desc: "Lees stories en beantwoord vrae om begrip te verbeter" },
+              { icon: Mic, title: "Hardoplees", desc: "Neem jouself op en kry terugvoer oor jou leesspoed" },
+              { icon: Headphones, title: "Luistertoetse", desc: "Luister na tekste en verbeter jou gehoor" },
+              { icon: Edit3, title: "Speltoetse", desc: "Oefen spelling met ouderdomsgepaste woorde" }
+            ].map((feature, i) => (
+              <motion.div
+                key={feature.title}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.1 }}
+              >
+                <Card className="text-center h-full">
+                  <feature.icon className="w-12 h-12 text-primary-500 mx-auto mb-4" strokeWidth={2} />
+                  <h3 className="font-heading text-xl font-semibold mb-2">{feature.title}</h3>
+                  <p className="text-text-secondary">{feature.desc}</p>
+                </Card>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+
+        {/* Pricing */}
+        <div className="bg-white py-16">
+          <div className="max-w-4xl mx-auto px-4">
+            <h2 className="font-heading text-3xl md:text-4xl font-bold text-center mb-4">
+              Pryse
+            </h2>
+            <p className="text-text-secondary text-center mb-12">7 dae gratis proeftydperk ingesluit!</p>
+            <div className="grid md:grid-cols-2 gap-6">
+              <Card className="border-2 border-primary-500">
+                <div className="text-center">
+                  <h3 className="font-heading text-2xl font-bold mb-2">Maandeliks</h3>
+                  <div className="text-4xl font-bold text-primary-500 mb-4">R100<span className="text-lg text-text-muted">/maand</span></div>
+                  <ul className="text-left space-y-2 mb-6">
+                    <li className="flex items-center gap-2"><Check className="w-5 h-5 text-primary-500" /> Alle oefeninge</li>
+                    <li className="flex items-center gap-2"><Check className="w-5 h-5 text-primary-500" /> Vordering-opsporing</li>
+                    <li className="flex items-center gap-2"><Check className="w-5 h-5 text-primary-500" /> Kanselleer enige tyd</li>
+                  </ul>
+                  <Button onClick={() => navigate("/register")} className="w-full" testId="monthly-plan-btn">
+                    Kies Maandeliks
+                  </Button>
+                </div>
+              </Card>
+              <Card className="border-2 border-secondary-500 relative overflow-hidden">
+                <div className="absolute top-4 right-4 bg-secondary-500 text-text-primary text-xs font-bold px-3 py-1 rounded-full">
+                  SPAAR 66%
+                </div>
+                <div className="text-center">
+                  <h3 className="font-heading text-2xl font-bold mb-2">Eenmalig</h3>
+                  <div className="text-4xl font-bold text-secondary-500 mb-4">R399<span className="text-lg text-text-muted"> totaal</span></div>
+                  <ul className="text-left space-y-2 mb-6">
+                    <li className="flex items-center gap-2"><Check className="w-5 h-5 text-primary-500" /> Alle oefeninge</li>
+                    <li className="flex items-center gap-2"><Check className="w-5 h-5 text-primary-500" /> Vordering-opsporing</li>
+                    <li className="flex items-center gap-2"><Check className="w-5 h-5 text-primary-500" /> Lewenslange toegang</li>
+                  </ul>
+                  <Button onClick={() => navigate("/register")} className="w-full bg-secondary-500" testId="once-off-plan-btn">
+                    Kies Eenmalig
+                  </Button>
+                </div>
+              </Card>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <footer className="bg-text-primary text-white py-8">
+          <div className="max-w-6xl mx-auto px-4 text-center">
+            <p className="font-heading text-xl mb-2">Lees is Duidelik</p>
+            <p className="text-slate-400">Gebou met liefde vir Suid-Afrikaanse leerders</p>
+          </div>
+        </footer>
+      </div>
+    </PageTransition>
   );
 };
 
-function App() {
+// Auth Pages
+const LoginPage = ({ onLogin }) => {
+  const navigate = useNavigate();
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [form, setForm] = useState({ username: "", password: "", email: "" });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    try {
+      const credentials = isAdmin 
+        ? { email: form.email, password: form.password }
+        : { username: form.username, password: form.password };
+      await onLogin(isAdmin ? "admin" : "learner", credentials);
+      navigate(isAdmin ? "/admin" : "/dashboard");
+    } catch (err) {
+      setError(err.response?.data?.detail || "Aanmelding het misluk");
+    }
+    setLoading(false);
+  };
+
   return (
-    <div className="App">
-      <BrowserRouter>
+    <PageTransition>
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <Card className="w-full max-w-md">
+          <button onClick={() => navigate("/")} className="flex items-center gap-2 text-text-muted mb-6 hover:text-text-primary">
+            <ArrowLeft className="w-4 h-4" /> Terug
+          </button>
+          <h1 className="font-heading text-3xl font-bold text-center mb-6">
+            {isAdmin ? "Admin Aanmelding" : "Leerder Aanmelding"}
+          </h1>
+          
+          <div className="flex gap-2 mb-6">
+            <button
+              onClick={() => setIsAdmin(false)}
+              className={`flex-1 py-2 rounded-full font-semibold transition-colors ${!isAdmin ? "bg-primary-500 text-white" : "bg-slate-100 text-text-secondary"}`}
+              data-testid="learner-tab"
+            >
+              Leerder
+            </button>
+            <button
+              onClick={() => setIsAdmin(true)}
+              className={`flex-1 py-2 rounded-full font-semibold transition-colors ${isAdmin ? "bg-primary-500 text-white" : "bg-slate-100 text-text-secondary"}`}
+              data-testid="admin-tab"
+            >
+              Admin
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit}>
+            {isAdmin ? (
+              <Input
+                label="E-pos"
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({...form, email: e.target.value})}
+                required
+                testId="email-input"
+              />
+            ) : (
+              <Input
+                label="Gebruikersnaam"
+                value={form.username}
+                onChange={(e) => setForm({...form, username: e.target.value})}
+                required
+                testId="username-input"
+              />
+            )}
+            <Input
+              label="Wagwoord"
+              type="password"
+              value={form.password}
+              onChange={(e) => setForm({...form, password: e.target.value})}
+              required
+              testId="password-input"
+            />
+            
+            {error && <p className="text-accent-500 text-sm mb-4">{error}</p>}
+            
+            <Button type="submit" disabled={loading} className="w-full" testId="login-submit">
+              {loading ? "Besig..." : "Meld Aan"}
+            </Button>
+          </form>
+
+          {!isAdmin && (
+            <p className="text-center mt-4 text-text-secondary">
+              Nog nie geregistreer nie?{" "}
+              <button onClick={() => navigate("/register")} className="text-primary-500 font-semibold" data-testid="go-to-register">
+                Registreer hier
+              </button>
+            </p>
+          )}
+        </Card>
+      </div>
+    </PageTransition>
+  );
+};
+
+const RegisterPage = ({ onRegister }) => {
+  const navigate = useNavigate();
+  const [form, setForm] = useState({
+    name: "", surname: "", grade: 1, username: "", password: "", parent_permission: false, invitation_code: ""
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  // Check for invitation code in URL
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const code = urlParams.get("code");
+    if (code) {
+      setForm(prev => ({...prev, invitation_code: code}));
+    }
+  }, []);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!form.parent_permission) {
+      setError("Ouer toestemming is nodig");
+      return;
+    }
+    if (!form.invitation_code) {
+      setError("Uitnodigingskode is nodig");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      await onRegister({ ...form, grade: parseInt(form.grade) });
+      navigate("/reading-test");
+    } catch (err) {
+      setError(err.response?.data?.detail || "Registrasie het misluk");
+    }
+    setLoading(false);
+  };
+
+  return (
+    <PageTransition>
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <Card className="w-full max-w-md">
+          <button onClick={() => navigate("/")} className="flex items-center gap-2 text-text-muted mb-6 hover:text-text-primary">
+            <ArrowLeft className="w-4 h-4" /> Terug
+          </button>
+          <h1 className="font-heading text-3xl font-bold text-center mb-6">Registreer</h1>
+          <p className="text-center text-text-secondary mb-6">7 dae gratis proeftydperk!</p>
+          
+          <form onSubmit={handleSubmit}>
+            <Input
+              label="Uitnodigingskode"
+              value={form.invitation_code}
+              onChange={(e) => setForm({...form, invitation_code: e.target.value.toUpperCase()})}
+              placeholder="bv. ABC12345"
+              required
+              testId="invitation-code-input"
+            />
+            
+            <div className="grid grid-cols-2 gap-4">
+              <Input
+                label="Naam"
+                value={form.name}
+                onChange={(e) => setForm({...form, name: e.target.value})}
+                required
+                testId="name-input"
+              />
+              <Input
+                label="Van"
+                value={form.surname}
+                onChange={(e) => setForm({...form, surname: e.target.value})}
+                required
+                testId="surname-input"
+              />
+            </div>
+            
+            <div className="mb-4">
+              <label className="block text-sm font-semibold text-text-secondary mb-2">Graad</label>
+              <select
+                className="input-field"
+                value={form.grade}
+                onChange={(e) => setForm({...form, grade: e.target.value})}
+                data-testid="grade-select"
+              >
+                {[1,2,3,4,5,6,7].map(g => (
+                  <option key={g} value={g}>Graad {g}</option>
+                ))}
+              </select>
+            </div>
+            
+            <Input
+              label="Gebruikersnaam"
+              value={form.username}
+              onChange={(e) => setForm({...form, username: e.target.value})}
+              required
+              testId="reg-username-input"
+            />
+            <Input
+              label="Wagwoord"
+              type="password"
+              value={form.password}
+              onChange={(e) => setForm({...form, password: e.target.value})}
+              required
+              testId="reg-password-input"
+            />
+            
+            <label className="flex items-start gap-3 mb-6 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.parent_permission}
+                onChange={(e) => setForm({...form, parent_permission: e.target.checked})}
+                className="mt-1 w-5 h-5 rounded border-slate-300"
+                data-testid="parent-permission-checkbox"
+              />
+              <span className="text-sm text-text-secondary">
+                Ek bevestig dat ek ouer/voog toestemming het om hierdie kind te registreer.
+              </span>
+            </label>
+            
+            {error && <p className="text-accent-500 text-sm mb-4">{error}</p>}
+            
+            <Button type="submit" disabled={loading} className="w-full" testId="register-submit">
+              {loading ? "Besig..." : "Registreer"}
+            </Button>
+          </form>
+
+          <p className="text-center mt-4 text-text-secondary">
+            Reeds geregistreer?{" "}
+            <button onClick={() => navigate("/login")} className="text-primary-500 font-semibold" data-testid="go-to-login">
+              Meld aan
+            </button>
+          </p>
+        </Card>
+      </div>
+    </PageTransition>
+  );
+};
+
+// Reading Level Test
+const ReadingTestPage = ({ user }) => {
+  const navigate = useNavigate();
+  const [stage, setStage] = useState("intro"); // intro, reading, result
+  const [startTime, setStartTime] = useState(null);
+  const [result, setResult] = useState(null);
+  const [wordCount, setWordCount] = useState(0);
+  const [errors, setErrors] = useState(0);
+  
+  const testText = `Die son skyn helder oor die plaas. Boer Jan stap na die skuur. Sy hond Brak loop saam. Hulle gaan die koeie melk. Die koeie staan en wag. Brak blaf hard. Die koeie skrik. Boer Jan lag. Dit is 'n goeie dag op die plaas.`;
+  const wordCountTotal = testText.split(/\s+/).length;
+
+  const startTest = () => {
+    setStage("reading");
+    setStartTime(Date.now());
+  };
+
+  const finishTest = async () => {
+    const endTime = Date.now();
+    const timeSeconds = (endTime - startTime) / 1000;
+    const wordsRead = wordCount || wordCountTotal;
+    
+    try {
+      const res = await api.post("/reading-test/submit", {
+        words_read: wordsRead,
+        time_seconds: timeSeconds,
+        errors: errors
+      });
+      setResult(res.data);
+      setStage("result");
+      confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+    } catch (err) {
+      toast.error("Kon nie resultaat stoor nie");
+    }
+  };
+
+  if (stage === "intro") {
+    return (
+      <PageTransition>
+        <div className="min-h-screen bg-background flex items-center justify-center p-4">
+          <Card className="w-full max-w-2xl text-center">
+            <img 
+              src="https://images.pexels.com/photos/19986547/pexels-photo-19986547.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
+              alt="Leerder"
+              className="w-32 h-32 rounded-full mx-auto mb-6 object-cover"
+            />
+            <h1 className="font-heading text-3xl font-bold mb-4">Leesvlaktoets</h1>
+            <p className="text-text-secondary mb-6">
+              Lees die volgende teks so vinnig en akkuraat as moontlik. 
+              Ons sal jou leesvlak bepaal op grond van jou spoed.
+            </p>
+            <Button onClick={startTest} testId="start-test-btn">
+              Begin Toets
+            </Button>
+          </Card>
+        </div>
+      </PageTransition>
+    );
+  }
+
+  if (stage === "reading") {
+    return (
+      <PageTransition>
+        <div className="min-h-screen bg-background flex items-center justify-center p-4">
+          <Card className="w-full max-w-2xl">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="font-heading text-xl font-bold">Lees Hardop</h2>
+              <div className="flex items-center gap-2 text-accent-500">
+                <Timer className="w-5 h-5" />
+                <span className="font-mono">Tydsberekening...</span>
+              </div>
+            </div>
+            
+            <div className="bg-slate-50 rounded-2xl p-6 mb-6">
+              <p className="text-lg leading-relaxed">{testText}</p>
+            </div>
+
+            <div className="mb-6">
+              <label className="block text-sm font-semibold text-text-secondary mb-2">
+                Hoeveel woorde het jy gelees? (opsioneel)
+              </label>
+              <input
+                type="number"
+                className="input-field"
+                placeholder={wordCountTotal}
+                value={wordCount || ""}
+                onChange={(e) => setWordCount(parseInt(e.target.value) || 0)}
+                data-testid="word-count-input"
+              />
+            </div>
+
+            <div className="mb-6">
+              <label className="block text-sm font-semibold text-text-secondary mb-2">
+                Hoeveel foute het jy gemaak?
+              </label>
+              <input
+                type="number"
+                className="input-field"
+                value={errors}
+                onChange={(e) => setErrors(parseInt(e.target.value) || 0)}
+                min="0"
+                data-testid="errors-input"
+              />
+            </div>
+            
+            <Button onClick={finishTest} className="w-full" testId="finish-test-btn">
+              Klaar Gelees
+            </Button>
+          </Card>
+        </div>
+      </PageTransition>
+    );
+  }
+
+  return (
+    <PageTransition>
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <Card className="w-full max-w-md text-center">
+          <div className="w-20 h-20 bg-primary-500 rounded-full flex items-center justify-center mx-auto mb-6">
+            <Star className="w-10 h-10 text-white" />
+          </div>
+          <h1 className="font-heading text-3xl font-bold mb-4">Uitstekend!</h1>
+          <p className="text-text-secondary mb-6">{result?.message}</p>
+          
+          <div className="bg-slate-50 rounded-2xl p-6 mb-6">
+            <div className="text-4xl font-bold text-primary-500 mb-2">{result?.wpm}</div>
+            <div className="text-text-secondary">woorde per minuut</div>
+          </div>
+          
+          <Button onClick={() => navigate("/dashboard")} className="w-full" testId="go-to-dashboard">
+            Gaan na Dashboard
+          </Button>
+        </Card>
+      </div>
+    </PageTransition>
+  );
+};
+
+// Learner Dashboard
+const LearnerDashboard = ({ user, onLogout }) => {
+  const navigate = useNavigate();
+  const [progress, setProgress] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api.get("/progress")
+      .then(res => setProgress(res.data))
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, []);
+
+  const exerciseTypes = [
+    { id: "comprehension", icon: BookOpen, title: "Begrip", desc: "Lees en beantwoord vrae", color: "bg-primary-500" },
+    { id: "reading", icon: Mic, title: "Hardoplees", desc: "Neem jouself op", color: "bg-accent-500" },
+    { id: "listening", icon: Headphones, title: "Luister", desc: "Luister en leer", color: "bg-secondary-500" },
+    { id: "spelling", icon: Edit3, title: "Spelling", desc: "Oefen jou spelling", color: "bg-purple-500" },
+  ];
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center">Laai...</div>;
+  }
+
+  const subscription = user?.subscription || {};
+
+  return (
+    <PageTransition>
+      <div className="min-h-screen bg-background pb-24 md:pb-8">
+        {/* Header */}
+        <div className="bg-white shadow-sm">
+          <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
+            <div>
+              <h1 className="font-heading text-xl font-bold">Hallo, {user?.name}!</h1>
+              <p className="text-text-muted text-sm">Graad {user?.current_reading_level || user?.grade}</p>
+            </div>
+            <button onClick={onLogout} className="p-2 text-text-muted hover:text-accent-500" data-testid="logout-btn">
+              <LogOut className="w-6 h-6" />
+            </button>
+          </div>
+        </div>
+
+        {/* Subscription Banner */}
+        {!subscription.active && (
+          <div className="bg-accent-500 text-white px-4 py-3">
+            <div className="max-w-4xl mx-auto flex items-center justify-between">
+              <p>Jou proeftydperk het verval</p>
+              <Button variant="secondary" onClick={() => navigate("/subscription")} className="!py-2 !px-4" testId="subscribe-banner-btn">
+                Teken In
+              </Button>
+            </div>
+          </div>
+        )}
+        {subscription.active && subscription.type === "trial" && (
+          <div className="bg-secondary-500 text-text-primary px-4 py-3">
+            <div className="max-w-4xl mx-auto">
+              <p>Proeftydperk: nog {subscription.days_left} dae oor</p>
+            </div>
+          </div>
+        )}
+
+        <div className="max-w-4xl mx-auto px-4 py-6">
+          {/* Progress Summary */}
+          <Card className="mb-6" testId="progress-card">
+            <h2 className="font-heading text-lg font-bold mb-4">Jou Vordering</h2>
+            <div className="grid grid-cols-3 gap-4 text-center">
+              <div>
+                <div className="text-2xl font-bold text-primary-500">{progress?.exercises_completed || 0}</div>
+                <div className="text-sm text-text-muted">Oefeninge</div>
+              </div>
+              <div>
+                <div className="text-2xl font-bold text-secondary-500">{progress?.average_score || 0}%</div>
+                <div className="text-sm text-text-muted">Gemiddeld</div>
+              </div>
+              <div>
+                <div className="text-2xl font-bold text-accent-500">{progress?.reading_wpm || 0}</div>
+                <div className="text-sm text-text-muted">WPM</div>
+              </div>
+            </div>
+          </Card>
+
+          {/* Exercise Types */}
+          <h2 className="font-heading text-lg font-bold mb-4">Oefeninge</h2>
+          <div className="grid grid-cols-2 gap-4">
+            {exerciseTypes.map((ex) => (
+              <Card
+                key={ex.id}
+                className="cursor-pointer"
+                onClick={() => navigate(`/exercise/${ex.id}`)}
+                testId={`exercise-${ex.id}`}
+              >
+                <div className={`w-12 h-12 ${ex.color} rounded-xl flex items-center justify-center mb-3`}>
+                  <ex.icon className="w-6 h-6 text-white" />
+                </div>
+                <h3 className="font-heading font-semibold">{ex.title}</h3>
+                <p className="text-sm text-text-muted">{ex.desc}</p>
+              </Card>
+            ))}
+          </div>
+        </div>
+
+        {/* Bottom Navigation */}
+        <nav className="nav-bottom md:hidden">
+          <div className="flex justify-around">
+            <button className="nav-bottom-item active" data-testid="nav-home">
+              <Home className="w-6 h-6" />
+              <span className="text-xs mt-1">Tuis</span>
+            </button>
+            <button className="nav-bottom-item" onClick={() => navigate("/progress")} data-testid="nav-progress">
+              <TrendingUp className="w-6 h-6" />
+              <span className="text-xs mt-1">Vordering</span>
+            </button>
+            <button className="nav-bottom-item" onClick={() => navigate("/subscription")} data-testid="nav-subscription">
+              <CreditCard className="w-6 h-6" />
+              <span className="text-xs mt-1">Subskripsie</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+    </PageTransition>
+  );
+};
+
+// Exercise Page
+const ExercisePage = ({ user }) => {
+  const navigate = useNavigate();
+  const [exercises, setExercises] = useState([]);
+  const [currentExercise, setCurrentExercise] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [recording, setRecording] = useState(false);
+  const [audioBlob, setAudioBlob] = useState(null);
+  const [analysisResult, setAnalysisResult] = useState(null);
+  const [answers, setAnswers] = useState([]);
+  const mediaRecorderRef = useRef(null);
+  const chunksRef = useRef([]);
+  
+  const exerciseType = window.location.pathname.split("/").pop();
+  const typeLabels = {
+    comprehension: "Begrip",
+    reading: "Hardoplees",
+    listening: "Luister",
+    spelling: "Spelling"
+  };
+
+  useEffect(() => {
+    api.get(`/exercises/${exerciseType}`)
+      .then(res => {
+        setExercises(res.data.exercises || []);
+        if (res.data.exercises?.length > 0) {
+          setCurrentExercise(res.data.exercises[0]);
+        }
+      })
+      .catch(err => {
+        if (err.response?.status === 402) {
+          toast.error("Subskripsie vereis");
+          navigate("/subscription");
+        }
+      })
+      .finally(() => setLoading(false));
+  }, [exerciseType, navigate]);
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorderRef.current = new MediaRecorder(stream);
+      chunksRef.current = [];
+      
+      mediaRecorderRef.current.ondataavailable = (e) => {
+        chunksRef.current.push(e.data);
+      };
+      
+      mediaRecorderRef.current.onstop = () => {
+        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+        setAudioBlob(blob);
+        stream.getTracks().forEach(track => track.stop());
+      };
+      
+      mediaRecorderRef.current.start();
+      setRecording(true);
+    } catch (err) {
+      toast.error("Kon nie mikrofoon kry nie");
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      setRecording(false);
+    }
+  };
+
+  const submitRecording = async () => {
+    if (!audioBlob || !currentExercise) return;
+    
+    const formData = new FormData();
+    formData.append("file", audioBlob, "recording.webm");
+    formData.append("text_id", currentExercise.id);
+    formData.append("expected_text", currentExercise.content);
+    
+    try {
+      const res = await api.post("/reading-aloud/analyze", formData, {
+        headers: { "Content-Type": "multipart/form-data" }
+      });
+      setAnalysisResult(res.data);
+      confetti({ particleCount: 50, spread: 60 });
+      toast.success("Goed gedoen!");
+    } catch (err) {
+      toast.error(err.response?.data?.detail || "Kon nie ontleed nie");
+    }
+  };
+
+  const submitAnswers = async () => {
+    try {
+      const res = await api.post("/exercises/submit", {
+        exercise_id: currentExercise.id,
+        answers: answers
+      });
+      toast.success(res.data.message);
+      confetti({ particleCount: 50, spread: 60 });
+    } catch (err) {
+      toast.error("Kon nie indien nie");
+    }
+  };
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center">Laai...</div>;
+  }
+
+  return (
+    <PageTransition>
+      <div className="min-h-screen bg-background">
+        {/* Header */}
+        <div className="bg-white shadow-sm">
+          <div className="max-w-4xl mx-auto px-4 py-4 flex items-center gap-4">
+            <button onClick={() => navigate("/dashboard")} className="p-2" data-testid="back-btn">
+              <ArrowLeft className="w-6 h-6" />
+            </button>
+            <h1 className="font-heading text-xl font-bold">{typeLabels[exerciseType]}</h1>
+          </div>
+        </div>
+
+        <div className="max-w-4xl mx-auto px-4 py-6">
+          {exercises.length === 0 ? (
+            <Card className="text-center">
+              <p className="text-text-secondary">Geen oefeninge beskikbaar nie</p>
+              <p className="text-sm text-text-muted mt-2">Die admin moet eers inhoud byvoeg</p>
+            </Card>
+          ) : (
+            <Card testId="exercise-content">
+              <h2 className="font-heading text-lg font-bold mb-4">{currentExercise?.title}</h2>
+              
+              {/* Content Display */}
+              <div className="bg-slate-50 rounded-2xl p-6 mb-6">
+                <p className="text-lg leading-relaxed whitespace-pre-wrap">{currentExercise?.content}</p>
+              </div>
+
+              {/* Reading Aloud */}
+              {exerciseType === "reading" && (
+                <div className="space-y-4">
+                  <div className="flex justify-center gap-4">
+                    {!recording ? (
+                      <Button onClick={startRecording} testId="start-recording-btn">
+                        <Mic className="w-5 h-5 mr-2" /> Begin Opname
+                      </Button>
+                    ) : (
+                      <Button onClick={stopRecording} className="bg-accent-500" testId="stop-recording-btn">
+                        <Pause className="w-5 h-5 mr-2" /> Stop Opname
+                      </Button>
+                    )}
+                  </div>
+                  
+                  {recording && (
+                    <div className="flex items-center justify-center gap-2">
+                      <div className="recording-indicator" />
+                      <span className="text-accent-500 font-medium">Neem op...</span>
+                    </div>
+                  )}
+                  
+                  {audioBlob && !recording && (
+                    <div className="text-center">
+                      <audio controls src={URL.createObjectURL(audioBlob)} className="mx-auto mb-4" />
+                      <Button onClick={submitRecording} testId="submit-recording-btn">
+                        Dien In vir Ontleding
+                      </Button>
+                    </div>
+                  )}
+                  
+                  {analysisResult && (
+                    <Card className="bg-primary-50 border-primary-500">
+                      <h3 className="font-heading font-bold mb-2">Jou Resultaat</h3>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <div className="text-2xl font-bold text-primary-500">{analysisResult.wpm}</div>
+                          <div className="text-sm text-text-muted">WPM</div>
+                        </div>
+                        <div>
+                          <div className="text-2xl font-bold text-secondary-500">{analysisResult.word_count}</div>
+                          <div className="text-sm text-text-muted">Woorde</div>
+                        </div>
+                      </div>
+                      {analysisResult.errors?.length > 0 && (
+                        <div className="mt-4">
+                          <p className="text-sm font-semibold">Moontlike foute:</p>
+                          <ul className="text-sm text-text-muted">
+                            {analysisResult.errors.slice(0, 5).map((e, i) => (
+                              <li key={i}>{e}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </Card>
+                  )}
+                </div>
+              )}
+
+              {/* Comprehension/Spelling - Simple Answer Input */}
+              {(exerciseType === "comprehension" || exerciseType === "spelling") && (
+                <div className="space-y-4">
+                  <p className="text-text-secondary">Tik jou antwoorde in:</p>
+                  {[1, 2, 3, 4, 5].map((num) => (
+                    <Input
+                      key={num}
+                      label={`Antwoord ${num}`}
+                      value={answers[num - 1] || ""}
+                      onChange={(e) => {
+                        const newAnswers = [...answers];
+                        newAnswers[num - 1] = e.target.value;
+                        setAnswers(newAnswers);
+                      }}
+                      testId={`answer-${num}`}
+                    />
+                  ))}
+                  <Button onClick={submitAnswers} className="w-full" testId="submit-answers-btn">
+                    Dien In
+                  </Button>
+                </div>
+              )}
+
+              {/* Listening - Audio Player */}
+              {exerciseType === "listening" && (
+                <div className="text-center">
+                  <p className="text-text-secondary mb-4">Luister na die teks en beantwoord dan die vrae</p>
+                  <div className="flex items-center justify-center gap-2 mb-6">
+                    <Volume2 className="w-6 h-6 text-primary-500" />
+                    <span className="text-text-muted">Oudio deur admin opgelaai</span>
+                  </div>
+                  {[1, 2, 3].map((num) => (
+                    <Input
+                      key={num}
+                      label={`Antwoord ${num}`}
+                      value={answers[num - 1] || ""}
+                      onChange={(e) => {
+                        const newAnswers = [...answers];
+                        newAnswers[num - 1] = e.target.value;
+                        setAnswers(newAnswers);
+                      }}
+                      testId={`listening-answer-${num}`}
+                    />
+                  ))}
+                  <Button onClick={submitAnswers} className="w-full" testId="submit-listening-btn">
+                    Dien In
+                  </Button>
+                </div>
+              )}
+            </Card>
+          )}
+        </div>
+      </div>
+    </PageTransition>
+  );
+};
+
+// Subscription Page
+const SubscriptionPage = ({ user }) => {
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const [subscription, setSubscription] = useState(null);
+
+  useEffect(() => {
+    api.get("/subscription/status")
+      .then(res => setSubscription(res.data))
+      .catch(console.error);
+  }, []);
+
+  // Check for payment success
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const sessionId = urlParams.get("session_id");
+    
+    if (sessionId) {
+      const pollStatus = async (attempts = 0) => {
+        if (attempts >= 5) return;
+        try {
+          const res = await api.get(`/payments/status/${sessionId}`);
+          if (res.data.payment_status === "paid") {
+            toast.success("Betaling suksesvol!");
+            confetti({ particleCount: 100, spread: 70 });
+            navigate("/dashboard", { replace: true });
+          } else {
+            setTimeout(() => pollStatus(attempts + 1), 2000);
+          }
+        } catch (err) {
+          console.error(err);
+        }
+      };
+      pollStatus();
+    }
+  }, [navigate]);
+
+  const handleCheckout = async (packageId) => {
+    setLoading(true);
+    try {
+      const res = await api.post("/payments/checkout", {
+        package_id: packageId,
+        origin_url: window.location.origin
+      });
+      window.location.href = res.data.checkout_url;
+    } catch (err) {
+      toast.error(err.response?.data?.detail || "Kon nie betaling begin nie");
+      setLoading(false);
+    }
+  };
+
+  return (
+    <PageTransition>
+      <div className="min-h-screen bg-background">
+        <div className="bg-white shadow-sm">
+          <div className="max-w-4xl mx-auto px-4 py-4 flex items-center gap-4">
+            <button onClick={() => navigate("/dashboard")} className="p-2" data-testid="back-from-sub">
+              <ArrowLeft className="w-6 h-6" />
+            </button>
+            <h1 className="font-heading text-xl font-bold">Subskripsie</h1>
+          </div>
+        </div>
+
+        <div className="max-w-2xl mx-auto px-4 py-8">
+          {subscription?.active && (
+            <Card className="mb-6 border-primary-500 bg-primary-50" testId="subscription-status">
+              <div className="flex items-center gap-3">
+                <Check className="w-8 h-8 text-primary-500" />
+                <div>
+                  <p className="font-bold">Aktiewe Subskripsie</p>
+                  <p className="text-sm text-text-secondary">
+                    {subscription.type === "trial" && `Proeftydperk - ${subscription.days_left} dae oor`}
+                    {subscription.type === "monthly" && `Maandeliks - ${subscription.days_left} dae oor`}
+                    {subscription.type === "lifetime" && "Lewenslange toegang"}
+                  </p>
+                </div>
+              </div>
+            </Card>
+          )}
+
+          <div className="grid gap-6">
+            <Card className="border-2 border-slate-200 hover:border-primary-500 transition-colors" testId="monthly-option">
+              <div className="flex justify-between items-start mb-4">
+                <div>
+                  <h3 className="font-heading text-xl font-bold">Maandeliks</h3>
+                  <p className="text-text-secondary">Kanselleer enige tyd</p>
+                </div>
+                <div className="text-right">
+                  <div className="text-2xl font-bold">R100</div>
+                  <div className="text-sm text-text-muted">/maand</div>
+                </div>
+              </div>
+              <Button 
+                onClick={() => handleCheckout("monthly")} 
+                disabled={loading} 
+                className="w-full"
+                testId="checkout-monthly"
+              >
+                {loading ? "Laai..." : "Kies Maandeliks"}
+              </Button>
+            </Card>
+
+            <Card className="border-2 border-secondary-500 relative" testId="once-off-option">
+              <div className="absolute -top-3 right-4 bg-secondary-500 text-text-primary text-xs font-bold px-3 py-1 rounded-full">
+                BESTE WAARDE
+              </div>
+              <div className="flex justify-between items-start mb-4">
+                <div>
+                  <h3 className="font-heading text-xl font-bold">Eenmalig</h3>
+                  <p className="text-text-secondary">Lewenslange toegang</p>
+                </div>
+                <div className="text-right">
+                  <div className="text-2xl font-bold">R399</div>
+                  <div className="text-sm text-text-muted">eenmalig</div>
+                </div>
+              </div>
+              <Button 
+                onClick={() => handleCheckout("once_off")} 
+                disabled={loading} 
+                className="w-full bg-secondary-500 text-text-primary"
+                testId="checkout-once-off"
+              >
+                {loading ? "Laai..." : "Kies Eenmalig"}
+              </Button>
+            </Card>
+          </div>
+        </div>
+      </div>
+    </PageTransition>
+  );
+};
+
+// Admin Dashboard
+const AdminDashboard = ({ onLogout }) => {
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState("overview");
+  const [learners, setLearners] = useState([]);
+  const [texts, setTexts] = useState([]);
+  const [invitations, setInvitations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [generating, setGenerating] = useState(false);
+  const [newText, setNewText] = useState({ title: "", content: "", grade_level: 1, text_type: "comprehension" });
+  const [generateForm, setGenerateForm] = useState({ grade_level: 1, text_type: "comprehension", topic: "" });
+  const [inviteNote, setInviteNote] = useState("");
+
+  useEffect(() => {
+    Promise.all([
+      api.get("/progress/all"),
+      api.get("/texts"),
+      api.get("/invitations")
+    ])
+    .then(([learnersRes, textsRes, invitesRes]) => {
+      setLearners(learnersRes.data);
+      setTexts(textsRes.data);
+      setInvitations(invitesRes.data);
+    })
+    .catch(console.error)
+    .finally(() => setLoading(false));
+  }, []);
+
+  const handleCreateText = async () => {
+    try {
+      await api.post("/texts", newText);
+      toast.success("Teks geskep!");
+      const res = await api.get("/texts");
+      setTexts(res.data);
+      setNewText({ title: "", content: "", grade_level: 1, text_type: "comprehension" });
+    } catch (err) {
+      toast.error("Kon nie teks skep nie");
+    }
+  };
+
+  const handleGenerateText = async () => {
+    setGenerating(true);
+    try {
+      const res = await api.post("/texts/generate", generateForm);
+      toast.success("Teks gegenereer!");
+      const textsRes = await api.get("/texts");
+      setTexts(textsRes.data);
+    } catch (err) {
+      toast.error(err.response?.data?.detail || "Kon nie genereer nie");
+    }
+    setGenerating(false);
+  };
+
+  const handleDeleteText = async (id) => {
+    try {
+      await api.delete(`/texts/${id}`);
+      setTexts(texts.filter(t => t.id !== id));
+      toast.success("Teks verwyder");
+    } catch (err) {
+      toast.error("Kon nie verwyder nie");
+    }
+  };
+
+  const handleGenerateInvitation = async () => {
+    try {
+      const res = await api.post("/invitations/generate", { note: inviteNote });
+      toast.success(`Kode geskep: ${res.data.code}`);
+      setInviteNote("");
+      const invitesRes = await api.get("/invitations");
+      setInvitations(invitesRes.data);
+    } catch (err) {
+      toast.error("Kon nie kode skep nie");
+    }
+  };
+
+  const handleDeleteInvitation = async (code) => {
+    try {
+      await api.delete(`/invitations/${code}`);
+      setInvitations(invitations.filter(i => i.code !== code));
+      toast.success("Kode verwyder");
+    } catch (err) {
+      toast.error(err.response?.data?.detail || "Kon nie verwyder nie");
+    }
+  };
+
+  const copyInviteLink = (code) => {
+    const link = `${window.location.origin}/register?code=${code}`;
+    navigator.clipboard.writeText(link);
+    toast.success("Skakel gekopieer!");
+  };
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center">Laai...</div>;
+  }
+
+  return (
+    <PageTransition>
+      <div className="min-h-screen bg-background">
+        {/* Header */}
+        <div className="bg-white shadow-sm">
+          <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+            <h1 className="font-heading text-xl font-bold">Admin Dashboard</h1>
+            <button onClick={onLogout} className="p-2 text-text-muted hover:text-accent-500" data-testid="admin-logout">
+              <LogOut className="w-6 h-6" />
+            </button>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="bg-white border-b">
+          <div className="max-w-6xl mx-auto px-4">
+            <div className="flex gap-1 overflow-x-auto">
+              {[
+                { id: "overview", icon: Home, label: "Oorsig" },
+                { id: "invitations", icon: User, label: "Uitnodigings" },
+                { id: "learners", icon: Users, label: "Leerders" },
+                { id: "texts", icon: FileText, label: "Tekste" },
+                { id: "generate", icon: Star, label: "Genereer" },
+              ].map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center gap-2 px-4 py-3 border-b-2 transition-colors whitespace-nowrap ${
+                    activeTab === tab.id 
+                      ? "border-primary-500 text-primary-500" 
+                      : "border-transparent text-text-muted hover:text-text-primary"
+                  }`}
+                  data-testid={`tab-${tab.id}`}
+                >
+                  <tab.icon className="w-4 h-4" />
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="max-w-6xl mx-auto px-4 py-6">
+          {/* Overview Tab */}
+          {activeTab === "overview" && (
+            <div className="grid md:grid-cols-4 gap-6">
+              <Card testId="total-learners-card">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-primary-500 rounded-xl flex items-center justify-center">
+                    <Users className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold">{learners.length}</div>
+                    <div className="text-text-muted">Totale Leerders</div>
+                  </div>
+                </div>
+              </Card>
+              <Card testId="total-texts-card">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-secondary-500 rounded-xl flex items-center justify-center">
+                    <FileText className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold">{texts.length}</div>
+                    <div className="text-text-muted">Totale Tekste</div>
+                  </div>
+                </div>
+              </Card>
+              <Card testId="invitations-card">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-purple-500 rounded-xl flex items-center justify-center">
+                    <User className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold">{invitations.filter(i => !i.used).length}</div>
+                    <div className="text-text-muted">Oop Uitnodigings</div>
+                  </div>
+                </div>
+              </Card>
+              <Card testId="active-subs-card">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-accent-500 rounded-xl flex items-center justify-center">
+                    <CreditCard className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold">
+                      {learners.filter(l => l.subscription?.active).length}
+                    </div>
+                    <div className="text-text-muted">Aktiewe Subskripsies</div>
+                  </div>
+                </div>
+              </Card>
+            </div>
+          )}
+
+          {/* Invitations Tab */}
+          {activeTab === "invitations" && (
+            <div className="space-y-6">
+              <Card testId="generate-invite-form">
+                <h3 className="font-heading font-bold mb-4">Skep Nuwe Uitnodigingskode</h3>
+                <p className="text-text-secondary mb-4">
+                  Skep 'n kode en stuur dit na ouers/leerders om te registreer.
+                </p>
+                <div className="flex gap-4">
+                  <Input
+                    label="Nota (opsioneel)"
+                    value={inviteNote}
+                    onChange={(e) => setInviteNote(e.target.value)}
+                    placeholder="bv. Vir Johan se kind"
+                    className="flex-1"
+                    testId="invite-note-input"
+                  />
+                </div>
+                <Button onClick={handleGenerateInvitation} className="mt-4" testId="generate-invite-btn">
+                  Skep Uitnodigingskode
+                </Button>
+              </Card>
+
+              <h3 className="font-heading font-bold">Alle Uitnodigingskodes</h3>
+              <div className="space-y-4">
+                {invitations.length === 0 ? (
+                  <Card><p className="text-text-muted">Geen uitnodigingskodes geskep nie</p></Card>
+                ) : (
+                  invitations.map(inv => (
+                    <Card key={inv.code} testId={`invite-${inv.code}`}>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="flex items-center gap-3">
+                            <span className="font-mono text-lg font-bold bg-slate-100 px-3 py-1 rounded">{inv.code}</span>
+                            {inv.used ? (
+                              <span className="text-xs bg-slate-200 text-text-muted px-2 py-1 rounded-full">Gebruik</span>
+                            ) : (
+                              <span className="text-xs bg-primary-100 text-primary-700 px-2 py-1 rounded-full">Beskikbaar</span>
+                            )}
+                          </div>
+                          {inv.note && <p className="text-sm text-text-muted mt-1">{inv.note}</p>}
+                          {inv.used && inv.used_by && (
+                            <p className="text-sm text-text-muted mt-1">Gebruik deur leerder</p>
+                          )}
+                        </div>
+                        <div className="flex gap-2">
+                          {!inv.used && (
+                            <>
+                              <button
+                                onClick={() => copyInviteLink(inv.code)}
+                                className="p-2 text-primary-500 hover:bg-primary-50 rounded-lg"
+                                title="Kopieer skakel"
+                                data-testid={`copy-invite-${inv.code}`}
+                              >
+                                <ChevronRight className="w-5 h-5" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteInvitation(inv.code)}
+                                className="p-2 text-accent-500 hover:bg-accent-50 rounded-lg"
+                                data-testid={`delete-invite-${inv.code}`}
+                              >
+                                <X className="w-5 h-5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </Card>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Learners Tab */}
+          {activeTab === "learners" && (
+            <div className="space-y-4">
+              <h2 className="font-heading text-lg font-bold">Alle Leerders</h2>
+              {learners.length === 0 ? (
+                <Card><p className="text-text-muted">Geen leerders geregistreer nie</p></Card>
+              ) : (
+                learners.map(l => (
+                  <Card key={l.learner.id} testId={`learner-${l.learner.id}`}>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="font-semibold">{l.learner.name} {l.learner.surname}</h3>
+                        <p className="text-sm text-text-muted">
+                          Graad {l.learner.current_reading_level || l.learner.grade} | 
+                          {l.exercises_completed} oefeninge | 
+                          {l.average_score}% gemiddeld
+                        </p>
+                      </div>
+                      <div className={`px-3 py-1 rounded-full text-sm font-medium ${
+                        l.subscription?.active 
+                          ? "bg-primary-100 text-primary-700" 
+                          : "bg-slate-100 text-text-muted"
+                      }`}>
+                        {l.subscription?.type === "trial" && "Proef"}
+                        {l.subscription?.type === "monthly" && "Maandeliks"}
+                        {l.subscription?.type === "lifetime" && "Lewenslank"}
+                        {!l.subscription?.active && "Onaktief"}
+                      </div>
+                    </div>
+                  </Card>
+                ))
+              )}
+            </div>
+          )}
+
+          {/* Texts Tab */}
+          {activeTab === "texts" && (
+            <div className="space-y-6">
+              <Card testId="add-text-form">
+                <h3 className="font-heading font-bold mb-4">Voeg Nuwe Teks By</h3>
+                <div className="grid md:grid-cols-2 gap-4">
+                  <Input
+                    label="Titel"
+                    value={newText.title}
+                    onChange={(e) => setNewText({...newText, title: e.target.value})}
+                    testId="text-title-input"
+                  />
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-semibold text-text-secondary mb-2">Graad</label>
+                      <select
+                        className="input-field"
+                        value={newText.grade_level}
+                        onChange={(e) => setNewText({...newText, grade_level: parseInt(e.target.value)})}
+                        data-testid="text-grade-select"
+                      >
+                        {[1,2,3,4,5,6,7].map(g => <option key={g} value={g}>Graad {g}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-semibold text-text-secondary mb-2">Tipe</label>
+                      <select
+                        className="input-field"
+                        value={newText.text_type}
+                        onChange={(e) => setNewText({...newText, text_type: e.target.value})}
+                        data-testid="text-type-select"
+                      >
+                        <option value="comprehension">Begrip</option>
+                        <option value="reading">Lees</option>
+                        <option value="spelling">Spelling</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-4">
+                  <label className="block text-sm font-semibold text-text-secondary mb-2">Inhoud</label>
+                  <textarea
+                    className="input-field min-h-32"
+                    value={newText.content}
+                    onChange={(e) => setNewText({...newText, content: e.target.value})}
+                    data-testid="text-content-input"
+                  />
+                </div>
+                <Button onClick={handleCreateText} className="mt-4" testId="save-text-btn">
+                  Stoor Teks
+                </Button>
+              </Card>
+
+              <h3 className="font-heading font-bold">Bestaande Tekste</h3>
+              <div className="space-y-4">
+                {texts.map(text => (
+                  <Card key={text.id} testId={`text-${text.id}`}>
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <h4 className="font-semibold">{text.title}</h4>
+                        <p className="text-sm text-text-muted">
+                          Graad {text.grade_level} | {text.text_type} | 
+                          {text.is_ai_generated ? " AI Gegenereer" : " Handmatig"}
+                        </p>
+                        <p className="text-sm mt-2 line-clamp-2">{text.content}</p>
+                      </div>
+                      <button 
+                        onClick={() => handleDeleteText(text.id)}
+                        className="p-2 text-accent-500 hover:bg-accent-50 rounded-lg"
+                        data-testid={`delete-text-${text.id}`}
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Generate Tab */}
+          {activeTab === "generate" && (
+            <Card testId="generate-form">
+              <h3 className="font-heading font-bold mb-4">Genereer Teks met AI</h3>
+              <p className="text-text-secondary mb-6">
+                Gebruik KI om outomaties Afrikaanse leesmateriaal te skep vir verskillende vlakke.
+              </p>
+              <div className="grid md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold text-text-secondary mb-2">Graad</label>
+                  <select
+                    className="input-field"
+                    value={generateForm.grade_level}
+                    onChange={(e) => setGenerateForm({...generateForm, grade_level: parseInt(e.target.value)})}
+                    data-testid="generate-grade-select"
+                  >
+                    {[1,2,3,4,5,6,7].map(g => <option key={g} value={g}>Graad {g}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-text-secondary mb-2">Tipe</label>
+                  <select
+                    className="input-field"
+                    value={generateForm.text_type}
+                    onChange={(e) => setGenerateForm({...generateForm, text_type: e.target.value})}
+                    data-testid="generate-type-select"
+                  >
+                    <option value="comprehension">Begrip</option>
+                    <option value="reading">Lees</option>
+                    <option value="spelling">Spelling</option>
+                  </select>
+                </div>
+                <Input
+                  label="Onderwerp (opsioneel)"
+                  value={generateForm.topic}
+                  onChange={(e) => setGenerateForm({...generateForm, topic: e.target.value})}
+                  placeholder="bv. Diere, Sport, Familie"
+                  testId="generate-topic-input"
+                />
+              </div>
+              <Button 
+                onClick={handleGenerateText} 
+                disabled={generating} 
+                className="mt-6"
+                testId="generate-text-btn"
+              >
+                {generating ? "Genereer..." : "Genereer Teks"}
+              </Button>
+            </Card>
+          )}
+        </div>
+      </div>
+    </PageTransition>
+  );
+};
+
+// Payment Success/Cancel Pages
+const PaymentSuccessPage = () => {
+  const navigate = useNavigate();
+  
+  useEffect(() => {
+    confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+  }, []);
+
+  return (
+    <PageTransition>
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <Card className="text-center max-w-md">
+          <div className="w-20 h-20 bg-primary-500 rounded-full flex items-center justify-center mx-auto mb-6">
+            <Check className="w-10 h-10 text-white" />
+          </div>
+          <h1 className="font-heading text-3xl font-bold mb-4">Betaling Suksesvol!</h1>
+          <p className="text-text-secondary mb-6">Dankie vir jou ondersteuning. Jy kan nou al die oefeninge geniet!</p>
+          <Button onClick={() => navigate("/dashboard")} className="w-full" testId="go-to-dashboard-success">
+            Gaan na Dashboard
+          </Button>
+        </Card>
+      </div>
+    </PageTransition>
+  );
+};
+
+const PaymentCancelPage = () => {
+  const navigate = useNavigate();
+
+  return (
+    <PageTransition>
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <Card className="text-center max-w-md">
+          <div className="w-20 h-20 bg-slate-200 rounded-full flex items-center justify-center mx-auto mb-6">
+            <X className="w-10 h-10 text-text-muted" />
+          </div>
+          <h1 className="font-heading text-3xl font-bold mb-4">Betaling Gekanselleer</h1>
+          <p className="text-text-secondary mb-6">Geen probleem! Jy kan enige tyd weer probeer.</p>
+          <div className="flex gap-4">
+            <Button variant="secondary" onClick={() => navigate("/dashboard")} className="flex-1" testId="back-to-dashboard">
+              Terug
+            </Button>
+            <Button onClick={() => navigate("/subscription")} className="flex-1" testId="try-again">
+              Probeer Weer
+            </Button>
+          </div>
+        </Card>
+      </div>
+    </PageTransition>
+  );
+};
+
+// Protected Route
+const ProtectedRoute = ({ children, user, loading, requiredType }) => {
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center">Laai...</div>;
+  }
+  
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  
+  if (requiredType && user.user_type !== requiredType) {
+    return <Navigate to={user.user_type === "admin" ? "/admin" : "/dashboard"} replace />;
+  }
+  
+  return children;
+};
+
+// Main App
+function App() {
+  const { user, loading, login, register, logout } = useAuth();
+
+  return (
+    <BrowserRouter>
+      <Toaster position="top-center" richColors />
+      <AnimatePresence mode="wait">
         <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
+          <Route path="/" element={user ? <Navigate to={user.user_type === "admin" ? "/admin" : "/dashboard"} /> : <LandingPage />} />
+          <Route path="/login" element={user ? <Navigate to={user.user_type === "admin" ? "/admin" : "/dashboard"} /> : <LoginPage onLogin={login} />} />
+          <Route path="/register" element={user ? <Navigate to="/dashboard" /> : <RegisterPage onRegister={register} />} />
+          
+          <Route path="/reading-test" element={
+            <ProtectedRoute user={user} loading={loading} requiredType="learner">
+              <ReadingTestPage user={user} />
+            </ProtectedRoute>
+          } />
+          
+          <Route path="/dashboard" element={
+            <ProtectedRoute user={user} loading={loading} requiredType="learner">
+              <LearnerDashboard user={user} onLogout={logout} />
+            </ProtectedRoute>
+          } />
+          
+          <Route path="/exercise/:type" element={
+            <ProtectedRoute user={user} loading={loading} requiredType="learner">
+              <ExercisePage user={user} />
+            </ProtectedRoute>
+          } />
+          
+          <Route path="/subscription" element={
+            <ProtectedRoute user={user} loading={loading} requiredType="learner">
+              <SubscriptionPage user={user} />
+            </ProtectedRoute>
+          } />
+          
+          <Route path="/admin" element={
+            <ProtectedRoute user={user} loading={loading} requiredType="admin">
+              <AdminDashboard onLogout={logout} />
+            </ProtectedRoute>
+          } />
+          
+          <Route path="/payment/success" element={<PaymentSuccessPage />} />
+          <Route path="/payment/cancel" element={<PaymentCancelPage />} />
+          
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </BrowserRouter>
-    </div>
+      </AnimatePresence>
+    </BrowserRouter>
   );
 }
 

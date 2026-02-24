@@ -1,0 +1,153 @@
+{
+  "project_name": "Lees is Duidelik",
+  "design_philosophy": {
+    "identity": "The Digital Treehouse - A safe, vibrant, and encouraging space for South African learners.",
+    "core_principles": [
+      "Clarity over Complexity: Every screen must be readable by a 7-year-old.",
+      "Tactile Feedback: Buttons should feel like they can be pressed (juicy UI).",
+      "Celebration of Progress: Micro-interactions for every small win.",
+      "Cultural Resonance: Use colors and imagery that feel like South African nature (Fynbos, Sunshine, Ocean)."
+    ],
+    "persona_alignment": "E1 - The Playful Explorer (Archetype 6)"
+  },
+  "typography": {
+    "font_family": {
+      "headings": "\"Fredoka\", \"Nunito\", sans-serif",
+      "body": "\"Lexend\", \"Andika\", \"Nunito\", sans-serif",
+      "code": "\"JetBrains Mono\", monospace"
+    },
+    "scale": {
+      "h1": "text-4xl md:text-6xl font-bold tracking-tight",
+      "h2": "text-3xl md:text-5xl font-bold tracking-tight",
+      "h3": "text-2xl md:text-3xl font-semibold",
+      "body_lg": "text-lg md:text-xl leading-relaxed",
+      "body_base": "text-base md:text-lg leading-relaxed",
+      "caption": "text-sm font-medium tracking-wide uppercase"
+    },
+    "accessibility_rules": [
+      "Line height must be at least 1.5 for body text.",
+      "Avoid italics for blocks of text; use bold for emphasis.",
+      "Letter spacing (tracking) should be slightly increased for body text to aid dyslexia."
+    ]
+  },
+  "colors": {
+    "theme": "light",
+    "palette": {
+      "primary": {
+        "name": "Jade Growth",
+        "hex": "#00A86B",
+        "variable": "145 100% 33%"
+      },
+      "secondary": {
+        "name": "Sunshine",
+        "hex": "#FFD700",
+        "variable": "51 100% 50%"
+      },
+      "accent": {
+        "name": "Protea Coral",
+        "hex": "#FF6B6B",
+        "variable": "0 100% 71%"
+      },
+      "background": {
+        "name": "Cloud White",
+        "hex": "#FAFAFA",
+        "variable": "0 0% 98%"
+      },
+      "surface": {
+        "name": "White Paper",
+        "hex": "#FFFFFF",
+        "variable": "0 0% 100%"
+      },
+      "text": {
+        "primary": "#1A202C",
+        "secondary": "#4A5568",
+        "muted": "#718096"
+      }
+    },
+    "usage_rules": {
+      "primary": "Main CTAs, Progress Bars, Success States.",
+      "secondary": "Highlight markers, Badges, 'New' tags.",
+      "accent": "Error states, Urgent notifications, 'Love' interactions.",
+      "gradients": "No heavy gradients. Use subtle soft linear gradients (e.g., White to very pale Green) for backgrounds."
+    }
+  },
+  "layout": {
+    "grid_system": "Bento Grid (Mode A for Dashboards, Mode B for Exercises)",
+    "spacing_scale": {
+      "container_padding": "p-4 md:p-8 lg:p-12",
+      "section_gap": "gap-8 md:gap-12",
+      "element_gap": "gap-4"
+    },
+    "radius": {
+      "default": "rounded-2xl",
+      "large": "rounded-3xl",
+      "button": "rounded-full"
+    },
+    "containers": {
+      "card_style": "bg-white border-2 border-slate-100 shadow-[0_4px_20px_-12px_rgba(0,0,0,0.1)] hover:shadow-xl hover:-translate-y-1 transition-all duration-300",
+      "dashboard_widget": "bg-white rounded-3xl p-6 border border-slate-100 shadow-sm flex flex-col justify-between"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-primary text-white font-bold px-8 py-4 rounded-full shadow-[0_4px_0_0_rgba(0,100,60,1)] active:shadow-none active:translate-y-1 transition-all",
+      "secondary": "bg-white text-primary border-2 border-primary font-bold px-8 py-4 rounded-full hover:bg-green-50 transition-colors",
+      "ghost": "text-slate-600 font-semibold hover:bg-slate-100 px-4 py-2 rounded-lg"
+    },
+    "inputs": {
+      "style": "bg-slate-50 border-2 border-slate-200 focus:border-primary focus:ring-4 focus:ring-green-100 rounded-xl px-4 py-3 text-lg font-medium transition-all"
+    },
+    "navigation": {
+      "mobile": "Bottom tab bar with large icons and labels. Hidden on scroll down, visible on scroll up.",
+      "desktop": "Floating pill-shaped header with glassmorphism (backdrop-blur-lg bg-white/80)."
+    }
+  },
+  "visual_assets": {
+    "icons": {
+      "library": "Lucide React (Rounded variant preferred)",
+      "style": "Stroke width 2.5px for bold, friendly look. Color matches text-primary."
+    },
+    "images": [
+      {
+        "category": "Hero",
+        "url": "https://images.pexels.com/photos/10638209/pexels-photo-10638209.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Children in school uniforms reading in a library.",
+        "placement": "Landing Page Hero, Login Screen Side Panel"
+      },
+      {
+        "category": "Inclusivity",
+        "url": "https://images.pexels.com/photos/19986547/pexels-photo-19986547.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Girl in hijab reading.",
+        "placement": "About Section, Reading Level Test Intro"
+      }
+    ],
+    "illustration_style": "Flat, 2D vector art with organic shapes. No 3D renders. Use abstract blobs in brand colors for backgrounds."
+  },
+  "motion": {
+    "libraries": [
+      "framer-motion"
+    ],
+    "patterns": {
+      "page_transition": "Opacity fade + subtle y-axis slide (10px).",
+      "card_hover": "Scale 1.02, Shadow increase.",
+      "success_state": "Confetti explosion (use 'canvas-confetti') or bouncy checkmark."
+    }
+  },
+  "universal_guidelines": [
+    "Always use the 'Fredoka' font for headings to maintain friendliness.",
+    "Ensure all buttons have a minimum height of 48px (preferably 56px) for touch targets.",
+    "Use 'sonner' for all toast notifications - style them to look like speech bubbles.",
+    "For the Reading Level Test, use a clear, distraction-free interface (Zen Mode).",
+    "Admin dashboard should be cleaner/denser than the learner dashboard but still friendly.",
+    "All interactive elements MUST have a data-testid attribute."
+  ],
+  "instructions_to_main_agent": {
+    "setup_steps": [
+      "Install 'lucide-react', 'framer-motion', 'clsx', 'tailwind-merge', 'sonner', 'canvas-confetti'.",
+      "Update 'tailwind.config.js' to include the custom colors and font families.",
+      "Create a 'layout.js' or 'App.js' wrapper that applies the global font and base styles.",
+      "Build the reusable 'Button' and 'Card' components first, as they are the building blocks."
+    ],
+    "theme_setup": "Modify '/app/frontend/src/index.css' to override the :root variables with the HSL values provided in the colors section."
+  }
+}
