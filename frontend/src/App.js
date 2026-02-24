@@ -1458,6 +1458,350 @@ const SubscriptionPage = ({ user }) => {
   );
 };
 
+// Texts Tab Component with questions and audio support
+const TextsTab = ({ texts, setTexts }) => {
+  const [newText, setNewText] = useState({ 
+    title: "", content: "", grade_level: 1, text_type: "comprehension", questions: [] 
+  });
+  const [showQuestionForm, setShowQuestionForm] = useState(false);
+  const [currentQuestion, setCurrentQuestion] = useState({
+    question_text: "", question_type: "typed", options: ["", "", "", ""], correct_answer: "", points: 10
+  });
+  const [expandedText, setExpandedText] = useState(null);
+  const [uploadingAudio, setUploadingAudio] = useState(null);
+  const audioInputRef = useRef(null);
+
+  const addQuestion = () => {
+    if (!currentQuestion.question_text || !currentQuestion.correct_answer) {
+      toast.error("Vraag en korrekte antwoord is nodig");
+      return;
+    }
+    const questionToAdd = {
+      ...currentQuestion,
+      id: `q_${Date.now()}`,
+      options: currentQuestion.question_type === "multiple_choice" 
+        ? currentQuestion.options.filter(o => o.trim()) 
+        : []
+    };
+    setNewText({
+      ...newText,
+      questions: [...newText.questions, questionToAdd]
+    });
+    setCurrentQuestion({
+      question_text: "", question_type: "typed", options: ["", "", "", ""], correct_answer: "", points: 10
+    });
+    setShowQuestionForm(false);
+    toast.success("Vraag bygevoeg!");
+  };
+
+  const removeQuestion = (index) => {
+    setNewText({
+      ...newText,
+      questions: newText.questions.filter((_, i) => i !== index)
+    });
+  };
+
+  const handleCreateText = async () => {
+    if (!newText.title || !newText.content) {
+      toast.error("Titel en inhoud is nodig");
+      return;
+    }
+    try {
+      await api.post("/texts", newText);
+      toast.success("Teks geskep!");
+      const res = await api.get("/texts");
+      setTexts(res.data);
+      setNewText({ title: "", content: "", grade_level: 1, text_type: "comprehension", questions: [] });
+    } catch (err) {
+      toast.error("Kon nie teks skep nie");
+    }
+  };
+
+  const handleDeleteText = async (textId) => {
+    try {
+      await api.delete(`/texts/${textId}`);
+      toast.success("Teks verwyder!");
+      const res = await api.get("/texts");
+      setTexts(res.data);
+    } catch (err) {
+      toast.error("Kon nie teks verwyder nie");
+    }
+  };
+
+  const handleAudioUpload = async (textId, file) => {
+    setUploadingAudio(textId);
+    const formData = new FormData();
+    formData.append("file", file);
+    
+    try {
+      await api.post(`/texts/${textId}/audio`, formData, {
+        headers: { "Content-Type": "multipart/form-data" }
+      });
+      toast.success("Oudio opgelaai!");
+      const res = await api.get("/texts");
+      setTexts(res.data);
+    } catch (err) {
+      toast.error("Kon nie oudio oplaai nie");
+    }
+    setUploadingAudio(null);
+  };
+
+  return (
+    <div className="space-y-6">
+      <Card testId="add-text-form">
+        <h3 className="font-heading font-bold mb-4">Voeg Nuwe Teks By</h3>
+        <div className="grid md:grid-cols-2 gap-4">
+          <Input
+            label="Titel"
+            value={newText.title}
+            onChange={(e) => setNewText({...newText, title: e.target.value})}
+            testId="text-title-input"
+          />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-text-secondary mb-2">Graad</label>
+              <select
+                className="input-field"
+                value={newText.grade_level}
+                onChange={(e) => setNewText({...newText, grade_level: parseInt(e.target.value)})}
+                data-testid="text-grade-select"
+              >
+                {[1,2,3,4,5,6,7].map(g => <option key={g} value={g}>Graad {g}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-text-secondary mb-2">Tipe</label>
+              <select
+                className="input-field"
+                value={newText.text_type}
+                onChange={(e) => setNewText({...newText, text_type: e.target.value})}
+                data-testid="text-type-select"
+              >
+                <option value="comprehension">Begripstoets</option>
+                <option value="reading">Hardoplees</option>
+                <option value="spelling">Spelling</option>
+                <option value="listening">Luistertoets</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div className="mt-4">
+          <label className="block text-sm font-semibold text-text-secondary mb-2">Inhoud / Teks</label>
+          <textarea
+            className="input-field min-h-32"
+            value={newText.content}
+            onChange={(e) => setNewText({...newText, content: e.target.value})}
+            placeholder="Tik of plak die teks hier wat die leerders moet lees..."
+            data-testid="text-content-input"
+          />
+        </div>
+
+        {/* Questions Section */}
+        <div className="mt-6 border-t pt-4">
+          <div className="flex items-center justify-between mb-4">
+            <h4 className="font-semibold">Vrae ({newText.questions.length})</h4>
+            <button
+              onClick={() => setShowQuestionForm(!showQuestionForm)}
+              className="text-primary-500 text-sm font-medium hover:underline"
+              data-testid="add-question-btn"
+            >
+              + Voeg Vraag By
+            </button>
+          </div>
+
+          {/* Question Form */}
+          {showQuestionForm && (
+            <div className="bg-slate-50 rounded-xl p-4 mb-4">
+              <Input
+                label="Vraag"
+                value={currentQuestion.question_text}
+                onChange={(e) => setCurrentQuestion({...currentQuestion, question_text: e.target.value})}
+                placeholder="bv. Wat is die hond se naam?"
+                testId="question-text-input"
+              />
+              
+              <div className="grid grid-cols-2 gap-4 mb-4">
+                <div>
+                  <label className="block text-sm font-semibold text-text-secondary mb-2">Tipe</label>
+                  <select
+                    className="input-field"
+                    value={currentQuestion.question_type}
+                    onChange={(e) => setCurrentQuestion({...currentQuestion, question_type: e.target.value})}
+                    data-testid="question-type-select"
+                  >
+                    <option value="typed">Tik Antwoord</option>
+                    <option value="multiple_choice">Meervoudige Keuse</option>
+                  </select>
+                </div>
+                <Input
+                  label="Punte"
+                  type="number"
+                  value={currentQuestion.points}
+                  onChange={(e) => setCurrentQuestion({...currentQuestion, points: parseInt(e.target.value) || 10})}
+                  testId="question-points-input"
+                />
+              </div>
+
+              {currentQuestion.question_type === "multiple_choice" && (
+                <div className="mb-4">
+                  <label className="block text-sm font-semibold text-text-secondary mb-2">Opsies (minstens 2)</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {currentQuestion.options.map((opt, i) => (
+                      <input
+                        key={i}
+                        type="text"
+                        className="input-field"
+                        value={opt}
+                        onChange={(e) => {
+                          const newOpts = [...currentQuestion.options];
+                          newOpts[i] = e.target.value;
+                          setCurrentQuestion({...currentQuestion, options: newOpts});
+                        }}
+                        placeholder={`Opsie ${i + 1}`}
+                        data-testid={`option-${i}-input`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <Input
+                label="Korrekte Antwoord"
+                value={currentQuestion.correct_answer}
+                onChange={(e) => setCurrentQuestion({...currentQuestion, correct_answer: e.target.value})}
+                placeholder="Die presiese korrekte antwoord"
+                testId="correct-answer-input"
+              />
+
+              <div className="flex gap-2 mt-4">
+                <Button onClick={addQuestion} testId="save-question-btn">Voeg By</Button>
+                <button 
+                  onClick={() => setShowQuestionForm(false)}
+                  className="px-4 py-2 text-text-muted hover:text-text-primary"
+                >
+                  Kanselleer
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Added Questions List */}
+          {newText.questions.length > 0 && (
+            <div className="space-y-2">
+              {newText.questions.map((q, i) => (
+                <div key={q.id || i} className="flex items-center justify-between bg-white border rounded-lg p-3">
+                  <div className="flex-1">
+                    <span className="font-medium">{i + 1}. {q.question_text}</span>
+                    <span className="text-xs ml-2 text-text-muted">
+                      ({q.question_type === "multiple_choice" ? "Keuse" : "Tik"} | {q.points} punte)
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => removeQuestion(i)}
+                    className="p-1 text-accent-500 hover:bg-accent-50 rounded"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <Button onClick={handleCreateText} className="mt-4 w-full" testId="save-text-btn">
+          Stoor Teks
+        </Button>
+      </Card>
+
+      <h3 className="font-heading font-bold">Bestaande Tekste</h3>
+      <div className="space-y-4">
+        {texts.length === 0 ? (
+          <Card><p className="text-text-muted">Geen tekste geskep nie</p></Card>
+        ) : (
+          texts.map(text => (
+            <Card key={text.id} testId={`text-${text.id}`}>
+              <div className="flex justify-between items-start">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <h4 className="font-semibold">{text.title}</h4>
+                    {text.audio_url && <Volume2 className="w-4 h-4 text-primary-500" title="Het oudio" />}
+                  </div>
+                  <p className="text-sm text-text-muted">
+                    Graad {text.grade_level} | {text.text_type} | 
+                    {text.is_ai_generated ? " AI" : " Handmatig"}
+                    {text.questions?.length > 0 && ` | ${text.questions.length} vrae`}
+                  </p>
+                  
+                  <button
+                    onClick={() => setExpandedText(expandedText === text.id ? null : text.id)}
+                    className="text-sm text-primary-500 mt-1 flex items-center gap-1"
+                  >
+                    {expandedText === text.id ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    {expandedText === text.id ? "Versteek" : "Wys meer"}
+                  </button>
+                  
+                  {expandedText === text.id && (
+                    <div className="mt-3 bg-slate-50 rounded-lg p-3">
+                      <p className="text-sm whitespace-pre-wrap">{text.content}</p>
+                      
+                      {text.questions?.length > 0 && (
+                        <div className="mt-3 border-t pt-3">
+                          <p className="text-sm font-semibold mb-2">Vrae:</p>
+                          {text.questions.map((q, i) => (
+                            <div key={q.id || i} className="text-sm mb-2">
+                              <span className="font-medium">{i + 1}. {q.question_text}</span>
+                              <span className="text-text-muted ml-2">(Antw: {q.correct_answer})</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Audio Upload for Listening/Spelling */}
+                      {(text.text_type === "listening" || text.text_type === "spelling") && (
+                        <div className="mt-3 border-t pt-3">
+                          <p className="text-sm font-semibold mb-2">Oudio Opname:</p>
+                          {text.audio_url ? (
+                            <audio controls src={`${BACKEND_URL}${text.audio_url}`} className="w-full" />
+                          ) : (
+                            <p className="text-sm text-text-muted">Geen oudio opgelaai nie</p>
+                          )}
+                          <input
+                            type="file"
+                            accept="audio/*"
+                            ref={audioInputRef}
+                            className="hidden"
+                            onChange={(e) => e.target.files?.[0] && handleAudioUpload(text.id, e.target.files[0])}
+                          />
+                          <button
+                            onClick={() => audioInputRef.current?.click()}
+                            className="mt-2 flex items-center gap-2 text-sm text-primary-500 hover:underline"
+                            disabled={uploadingAudio === text.id}
+                            data-testid={`upload-audio-${text.id}`}
+                          >
+                            <Upload className="w-4 h-4" />
+                            {uploadingAudio === text.id ? "Laai op..." : text.audio_url ? "Vervang Oudio" : "Laai Oudio Op"}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <button 
+                  onClick={() => handleDeleteText(text.id)}
+                  className="p-2 text-accent-500 hover:bg-accent-50 rounded-lg"
+                  data-testid={`delete-text-${text.id}`}
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </Card>
+          ))
+        )}
+      </div>
+    </div>
+  );
+};
+
 // Learners Tab Component with detailed view and messaging
 const LearnersTab = ({ learners, setLearners }) => {
   const [selectedLearner, setSelectedLearner] = useState(null);
