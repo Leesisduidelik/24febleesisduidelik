@@ -833,6 +833,206 @@ async def get_all_progress(current_user: dict = Depends(get_current_user)):
     
     return progress_list
 
+# Individual Learner Routes (Admin)
+@api_router.get("/learners/{learner_id}")
+async def get_learner_detail(learner_id: str, current_user: dict = Depends(get_current_user)):
+    """Get detailed learner info including contact details and full progress"""
+    if current_user["user_type"] != "admin":
+        raise HTTPException(status_code=403, detail="Slegs admin toegang")
+    
+    learner = await db.learners.find_one({"id": learner_id}, {"_id": 0, "password_hash": 0})
+    if not learner:
+        raise HTTPException(status_code=404, detail="Leerder nie gevind nie")
+    
+    # Get all exercise results
+    results = await db.exercise_results.find({"learner_id": learner_id}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    
+    # Calculate stats
+    total_exercises = len(results)
+    avg_score = sum(r.get("score", 0) for r in results) / total_exercises if total_exercises > 0 else 0
+    reading_results = [r for r in results if r.get("exercise_type") == "reading_aloud"]
+    avg_wpm = sum(r.get("wpm", 0) for r in reading_results) / len(reading_results) if reading_results else 0
+    
+    # Group results by type
+    results_by_type = {}
+    for r in results:
+        ex_type = r.get("exercise_type", "unknown")
+        if ex_type not in results_by_type:
+            results_by_type[ex_type] = []
+        results_by_type[ex_type].append(r)
+    
+    subscription = await check_subscription(learner_id)
+    
+    return {
+        "learner": learner,
+        "subscription": subscription,
+        "stats": {
+            "exercises_completed": total_exercises,
+            "average_score": round(avg_score, 1),
+            "reading_wpm": round(avg_wpm, 1)
+        },
+        "results_by_type": results_by_type,
+        "recent_results": results[:20]
+    }
+
+@api_router.put("/learners/{learner_id}")
+async def update_learner(learner_id: str, data: LearnerUpdate, current_user: dict = Depends(get_current_user)):
+    """Update learner contact details"""
+    if current_user["user_type"] != "admin":
+        raise HTTPException(status_code=403, detail="Slegs admin toegang")
+    
+    update_data = {}
+    if data.parent_email is not None:
+        update_data["parent_email"] = data.parent_email
+    if data.parent_whatsapp is not None:
+        update_data["parent_whatsapp"] = data.parent_whatsapp
+    if data.parent_phone is not None:
+        update_data["parent_phone"] = data.parent_phone
+    
+    if update_data:
+        update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
+        await db.learners.update_one({"id": learner_id}, {"$set": update_data})
+    
+    return {"message": "Leerder besonderhede opgedateer"}
+
+# Notification Generator Routes
+@api_router.post("/notifications/generate")
+async def generate_notification(data: NotificationCreate, current_user: dict = Depends(get_current_user)):
+    """Generate WhatsApp message for admin to copy and send"""
+    if current_user["user_type"] != "admin":
+        raise HTTPException(status_code=403, detail="Slegs admin toegang")
+    
+    learner = await db.learners.find_one({"id": data.learner_id}, {"_id": 0, "password_hash": 0})
+    if not learner:
+        raise HTTPException(status_code=404, detail="Leerder nie gevind nie")
+    
+    learner_name = f"{learner.get('name', '')} {learner.get('surname', '')}"
+    subscription = await check_subscription(data.learner_id)
+    
+    # Get progress data
+    results = await db.exercise_results.find({"learner_id": data.learner_id}, {"_id": 0}).to_list(100)
+    total_exercises = len(results)
+    avg_score = sum(r.get("score", 0) for r in results) / total_exercises if total_exercises > 0 else 0
+    
+    if data.message_type == "progress_report":
+        message = f"""📚 *Lees is Duidelik - Vorderingsverslag*
+
+Goeiedag!
+
+Hier is {learner_name} se vorderingsverslag:
+
+📊 *Statistieke:*
+• Oefeninge voltooi: {total_exercises}
+• Gemiddelde telling: {round(avg_score, 1)}%
+• Leesvlak: Graad {learner.get('current_reading_level', 1)}
+
+{'🌟 Goeie werk! Hou so aan!' if avg_score >= 70 else '💪 Ons moedig meer oefening aan.'}
+
+Met vriendelike groete,
+Lees is Duidelik"""
+    
+    elif data.message_type == "billing":
+        sub_status = "aktief" if subscription.get("active") else "verval"
+        days_left = subscription.get("days_left", 0)
+        
+        message = f"""💳 *Lees is Duidelik - Subskripsie Kennisgewing*
+
+Goeiedag!
+
+Hierdie is 'n vriendelike herinnering oor {learner_name} se subskripsie:
+
+📋 *Status:* {sub_status.title()}
+{'📅 *Dae oor:* ' + str(days_left) if days_left > 0 else ''}
+
+{'Ons hoop jy geniet die platform!' if subscription.get('active') else 'Besoek asseblief ons webwerf om jou subskripsie te hernu.'}
+
+Pryse:
+• Maandeliks: R100/maand
+• Eenmalig: R399 (lewenslank)
+
+Met vriendelike groete,
+Lees is Duidelik"""
+    
+    else:  # custom
+        message = data.custom_message or "Geen boodskap gespesifiseer nie."
+    
+    # Save notification record
+    now = datetime.now(timezone.utc).isoformat()
+    notification_doc = {
+        "id": str(uuid.uuid4()),
+        "learner_id": data.learner_id,
+        "learner_name": learner_name,
+        "message_type": data.message_type,
+        "message": message,
+        "created_at": now,
+        "sent": False
+    }
+    await db.notifications.insert_one(notification_doc)
+    
+    return {
+        "message": message,
+        "learner_name": learner_name,
+        "parent_whatsapp": learner.get("parent_whatsapp"),
+        "parent_email": learner.get("parent_email")
+    }
+
+@api_router.get("/notifications")
+async def get_notifications(current_user: dict = Depends(get_current_user)):
+    """Get all generated notifications"""
+    if current_user["user_type"] != "admin":
+        raise HTTPException(status_code=403, detail="Slegs admin toegang")
+    
+    notifications = await db.notifications.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return notifications
+
+# Audio Upload for Listening/Spelling Tests
+@api_router.post("/texts/{text_id}/audio")
+async def upload_text_audio(
+    text_id: str,
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user)
+):
+    """Upload admin-recorded audio for a text (listening/spelling test)"""
+    if current_user["user_type"] != "admin":
+        raise HTTPException(status_code=403, detail="Slegs admin toegang")
+    
+    # Check if text exists
+    text = await db.texts.find_one({"id": text_id})
+    if not text:
+        raise HTTPException(status_code=404, detail="Teks nie gevind nie")
+    
+    # Save audio file
+    audio_id = str(uuid.uuid4())
+    upload_dir = ROOT_DIR / "uploads" / "text_audio"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    
+    file_ext = file.filename.split(".")[-1] if file.filename else "mp3"
+    file_path = upload_dir / f"{audio_id}.{file_ext}"
+    
+    async with aiofiles.open(file_path, 'wb') as out_file:
+        content = await file.read()
+        await out_file.write(content)
+    
+    # Update text with audio URL
+    audio_url = f"/api/audio/text/{audio_id}.{file_ext}"
+    await db.texts.update_one(
+        {"id": text_id},
+        {"$set": {"audio_url": audio_url, "audio_file_path": str(file_path)}}
+    )
+    
+    return {"audio_url": audio_url, "message": "Oudio suksesvol opgelaai"}
+
+@api_router.get("/audio/text/{filename}")
+async def serve_text_audio(filename: str):
+    """Serve audio file for a text"""
+    from fastapi.responses import FileResponse
+    
+    file_path = ROOT_DIR / "uploads" / "text_audio" / filename
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Oudio nie gevind nie")
+    
+    return FileResponse(file_path, media_type="audio/mpeg")
+
 # Payment Routes
 @api_router.post("/payments/checkout")
 async def create_checkout(payment: PaymentRequest, request: Request, current_user: dict = Depends(get_current_user)):
