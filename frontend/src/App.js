@@ -418,11 +418,23 @@ const LoginPage = ({ onLogin }) => {
 
 const RegisterPage = ({ onRegister }) => {
   const navigate = useNavigate();
+  const [registrationType, setRegistrationType] = useState("learner"); // "learner" or "school"
   const [form, setForm] = useState({
     name: "", surname: "", grade: 1, username: "", password: "", parent_permission: false, invitation_code: ""
   });
+  const [schoolForm, setSchoolForm] = useState({
+    school_name: "",
+    contact_person: "",
+    contact_email: "",
+    contact_whatsapp: "",
+    contact_phone: "",
+    principal_contact: "",
+    school_email: "",
+    learner_count: 10
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [schoolSubmitted, setSchoolSubmitted] = useState(false);
 
   // Check for invitation code in URL
   useEffect(() => {
@@ -433,7 +445,7 @@ const RegisterPage = ({ onRegister }) => {
     }
   }, []);
 
-  const handleSubmit = async (e) => {
+  const handleLearnerSubmit = async (e) => {
     e.preventDefault();
     if (!form.parent_permission) {
       setError("Ouer toestemming is nodig");
@@ -447,99 +459,247 @@ const RegisterPage = ({ onRegister }) => {
     setError("");
     try {
       await onRegister({ ...form, grade: parseInt(form.grade) });
-      navigate("/reading-test");
+      toast.success("Registrasie suksesvol!");
+      // Small delay to ensure state updates
+      await new Promise(resolve => setTimeout(resolve, 500));
+      navigate("/reading-test", { replace: true });
     } catch (err) {
       setError(err.response?.data?.detail || "Registrasie het misluk");
     }
     setLoading(false);
   };
 
+  const handleSchoolSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    try {
+      const response = await axios.post(`${API}/schools/register`, schoolForm);
+      setSchoolSubmitted(true);
+      toast.success("Skool registrasie ontvang! Ons sal jou kontak.");
+    } catch (err) {
+      setError(err.response?.data?.detail || "Registrasie het misluk");
+    }
+    setLoading(false);
+  };
+
+  if (schoolSubmitted) {
+    return (
+      <PageTransition>
+        <div className="min-h-screen bg-background flex items-center justify-center p-4">
+          <Card className="w-full max-w-md text-center">
+            <div className="w-20 h-20 bg-primary-500 rounded-full flex items-center justify-center mx-auto mb-6">
+              <Check className="w-10 h-10 text-white" />
+            </div>
+            <h1 className="font-heading text-3xl font-bold mb-4">Dankie!</h1>
+            <p className="text-text-secondary mb-6">
+              Ons het jou skool se registrasie ontvang. Ons sal binnekort kontak maak om 'n skoolkode te skep vir jou leerders.
+            </p>
+            <Button onClick={() => navigate("/")} className="w-full" testId="back-home-btn">
+              Terug na Tuisblad
+            </Button>
+          </Card>
+        </div>
+      </PageTransition>
+    );
+  }
+
   return (
     <PageTransition>
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="min-h-screen bg-background flex items-center justify-center p-4 py-8">
         <Card className="w-full max-w-md">
           <button onClick={() => navigate("/")} className="flex items-center gap-2 text-text-muted mb-6 hover:text-text-primary">
             <ArrowLeft className="w-4 h-4" /> Terug
           </button>
-          <h1 className="font-heading text-3xl font-bold text-center mb-6">Registreer</h1>
+          <h1 className="font-heading text-3xl font-bold text-center mb-2">Registreer</h1>
           <p className="text-center text-text-secondary mb-6">7 dae gratis proeftydperk!</p>
           
-          <form onSubmit={handleSubmit}>
-            <Input
-              label="Uitnodigingskode"
-              value={form.invitation_code}
-              onChange={(e) => setForm({...form, invitation_code: e.target.value.toUpperCase()})}
-              placeholder="bv. ABC12345"
-              required
-              testId="invitation-code-input"
-            />
-            
-            <div className="grid grid-cols-2 gap-4">
+          {/* Registration Type Toggle */}
+          <div className="flex gap-2 mb-6">
+            <button
+              onClick={() => setRegistrationType("learner")}
+              className={`flex-1 py-3 rounded-full font-semibold transition-colors flex items-center justify-center gap-2 ${registrationType === "learner" ? "bg-primary-500 text-white" : "bg-slate-100 text-text-secondary"}`}
+              data-testid="learner-reg-tab"
+            >
+              <User className="w-4 h-4" /> Leerder
+            </button>
+            <button
+              onClick={() => setRegistrationType("school")}
+              className={`flex-1 py-3 rounded-full font-semibold transition-colors flex items-center justify-center gap-2 ${registrationType === "school" ? "bg-primary-500 text-white" : "bg-slate-100 text-text-secondary"}`}
+              data-testid="school-reg-tab"
+            >
+              <Building2 className="w-4 h-4" /> Skool
+            </button>
+          </div>
+
+          {registrationType === "learner" ? (
+            <form onSubmit={handleLearnerSubmit}>
               <Input
-                label="Naam"
-                value={form.name}
-                onChange={(e) => setForm({...form, name: e.target.value})}
+                label="Uitnodigingskode"
+                value={form.invitation_code}
+                onChange={(e) => setForm({...form, invitation_code: e.target.value.toUpperCase()})}
+                placeholder="bv. ABC12345"
                 required
-                testId="name-input"
+                testId="invitation-code-input"
               />
+              
+              <div className="grid grid-cols-2 gap-4">
+                <Input
+                  label="Naam"
+                  value={form.name}
+                  onChange={(e) => setForm({...form, name: e.target.value})}
+                  required
+                  testId="name-input"
+                />
+                <Input
+                  label="Van"
+                  value={form.surname}
+                  onChange={(e) => setForm({...form, surname: e.target.value})}
+                  required
+                  testId="surname-input"
+                />
+              </div>
+              
+              <div className="mb-4">
+                <label className="block text-sm font-semibold text-text-secondary mb-2">Graad</label>
+                <select
+                  className="input-field"
+                  value={form.grade}
+                  onChange={(e) => setForm({...form, grade: e.target.value})}
+                  data-testid="grade-select"
+                >
+                  {[1,2,3,4,5,6,7].map(g => (
+                    <option key={g} value={g}>Graad {g}</option>
+                  ))}
+                </select>
+              </div>
+              
               <Input
-                label="Van"
-                value={form.surname}
-                onChange={(e) => setForm({...form, surname: e.target.value})}
+                label="Gebruikersnaam"
+                value={form.username}
+                onChange={(e) => setForm({...form, username: e.target.value})}
                 required
-                testId="surname-input"
+                testId="reg-username-input"
               />
-            </div>
-            
-            <div className="mb-4">
-              <label className="block text-sm font-semibold text-text-secondary mb-2">Graad</label>
-              <select
-                className="input-field"
-                value={form.grade}
-                onChange={(e) => setForm({...form, grade: e.target.value})}
-                data-testid="grade-select"
-              >
-                {[1,2,3,4,5,6,7].map(g => (
-                  <option key={g} value={g}>Graad {g}</option>
-                ))}
-              </select>
-            </div>
-            
-            <Input
-              label="Gebruikersnaam"
-              value={form.username}
-              onChange={(e) => setForm({...form, username: e.target.value})}
-              required
-              testId="reg-username-input"
-            />
-            <Input
-              label="Wagwoord"
-              type="password"
-              value={form.password}
-              onChange={(e) => setForm({...form, password: e.target.value})}
-              required
-              testId="reg-password-input"
-            />
-            
-            <label className="flex items-start gap-3 mb-6 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.parent_permission}
-                onChange={(e) => setForm({...form, parent_permission: e.target.checked})}
-                className="mt-1 w-5 h-5 rounded border-slate-300"
-                data-testid="parent-permission-checkbox"
+              <PasswordInput
+                label="Wagwoord"
+                value={form.password}
+                onChange={(e) => setForm({...form, password: e.target.value})}
+                required
+                testId="reg-password-input"
               />
-              <span className="text-sm text-text-secondary">
-                Ek bevestig dat ek ouer/voog toestemming het om hierdie kind te registreer.
-              </span>
-            </label>
-            
-            {error && <p className="text-accent-500 text-sm mb-4">{error}</p>}
-            
-            <Button type="submit" disabled={loading} className="w-full" testId="register-submit">
-              {loading ? "Besig..." : "Registreer"}
-            </Button>
-          </form>
+              
+              <label className="flex items-start gap-3 mb-6 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.parent_permission}
+                  onChange={(e) => setForm({...form, parent_permission: e.target.checked})}
+                  className="mt-1 w-5 h-5 rounded border-slate-300"
+                  data-testid="parent-permission-checkbox"
+                />
+                <span className="text-sm text-text-secondary">
+                  Ek bevestig dat ek ouer/voog toestemming het om hierdie kind te registreer.
+                </span>
+              </label>
+              
+              {error && <p className="text-accent-500 text-sm mb-4">{error}</p>}
+              
+              <Button type="submit" disabled={loading} className="w-full" testId="register-submit">
+                {loading ? "Besig..." : "Registreer"}
+              </Button>
+            </form>
+          ) : (
+            <form onSubmit={handleSchoolSubmit}>
+              <div className="bg-slate-50 rounded-xl p-4 mb-4">
+                <p className="text-sm text-text-secondary">
+                  <strong>Vir skole:</strong> Registreer jou skool en ons sal 'n spesiale skoolkode skep wat al jou leerders kan gebruik om te registreer.
+                </p>
+              </div>
+              
+              <Input
+                label="Skool Naam"
+                value={schoolForm.school_name}
+                onChange={(e) => setSchoolForm({...schoolForm, school_name: e.target.value})}
+                placeholder="bv. Laerskool Pretoria-Oos"
+                required
+                testId="school-name-input"
+              />
+              
+              <Input
+                label="Kontakpersoon (Naam)"
+                value={schoolForm.contact_person}
+                onChange={(e) => setSchoolForm({...schoolForm, contact_person: e.target.value})}
+                required
+                testId="contact-person-input"
+              />
+              
+              <div className="grid grid-cols-2 gap-4">
+                <Input
+                  label="Kontakpersoon E-pos"
+                  type="email"
+                  value={schoolForm.contact_email}
+                  onChange={(e) => setSchoolForm({...schoolForm, contact_email: e.target.value})}
+                  required
+                  testId="contact-email-input"
+                />
+                <Input
+                  label="WhatsApp Nommer"
+                  value={schoolForm.contact_whatsapp}
+                  onChange={(e) => setSchoolForm({...schoolForm, contact_whatsapp: e.target.value})}
+                  placeholder="bv. 0821234567"
+                  required
+                  testId="contact-whatsapp-input"
+                />
+              </div>
+              
+              <Input
+                label="Telefoonnommer"
+                value={schoolForm.contact_phone}
+                onChange={(e) => setSchoolForm({...schoolForm, contact_phone: e.target.value})}
+                placeholder="bv. 0121234567"
+                testId="contact-phone-input"
+              />
+              
+              <Input
+                label="Skool E-pos"
+                type="email"
+                value={schoolForm.school_email}
+                onChange={(e) => setSchoolForm({...schoolForm, school_email: e.target.value})}
+                placeholder="bv. admin@skool.co.za"
+                testId="school-email-input"
+              />
+              
+              <Input
+                label="Skoolhoof Kontakbesonderhede"
+                value={schoolForm.principal_contact}
+                onChange={(e) => setSchoolForm({...schoolForm, principal_contact: e.target.value})}
+                placeholder="Naam en telefoonnommer"
+                testId="principal-contact-input"
+              />
+              
+              <div className="mb-4">
+                <label className="block text-sm font-semibold text-text-secondary mb-2">Geskatte Aantal Leerders</label>
+                <select
+                  className="input-field"
+                  value={schoolForm.learner_count}
+                  onChange={(e) => setSchoolForm({...schoolForm, learner_count: parseInt(e.target.value)})}
+                  data-testid="learner-count-select"
+                >
+                  <option value={10}>10 - 50 leerders</option>
+                  <option value={50}>50 - 100 leerders</option>
+                  <option value={100}>100 - 200 leerders</option>
+                  <option value={200}>200 - 500 leerders</option>
+                  <option value={500}>500+ leerders</option>
+                </select>
+              </div>
+              
+              {error && <p className="text-accent-500 text-sm mb-4">{error}</p>}
+              
+              <Button type="submit" disabled={loading} className="w-full" testId="school-register-submit">
+                {loading ? "Besig..." : "Dien Skool Registrasie In"}
+              </Button>
+            </form>
+          )}
 
           <p className="text-center mt-4 text-text-secondary">
             Reeds geregistreer?{" "}
