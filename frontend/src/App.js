@@ -1458,6 +1458,321 @@ const SubscriptionPage = ({ user }) => {
   );
 };
 
+// Learners Tab Component with detailed view and messaging
+const LearnersTab = ({ learners, setLearners }) => {
+  const [selectedLearner, setSelectedLearner] = useState(null);
+  const [learnerDetail, setLearnerDetail] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [messageType, setMessageType] = useState("progress_report");
+  const [customMessage, setCustomMessage] = useState("");
+  const [generatedMessage, setGeneratedMessage] = useState(null);
+  const [editingContact, setEditingContact] = useState(false);
+  const [contactForm, setContactForm] = useState({});
+
+  const loadLearnerDetail = async (learnerId) => {
+    setLoading(true);
+    try {
+      const res = await api.get(`/learners/${learnerId}`);
+      setLearnerDetail(res.data);
+      setContactForm({
+        parent_email: res.data.learner.parent_email || "",
+        parent_whatsapp: res.data.learner.parent_whatsapp || "",
+        parent_phone: res.data.learner.parent_phone || ""
+      });
+    } catch (err) {
+      toast.error("Kon nie leerder inligting laai nie");
+    }
+    setLoading(false);
+  };
+
+  const handleSelectLearner = (learner) => {
+    setSelectedLearner(learner);
+    loadLearnerDetail(learner.learner.id);
+    setGeneratedMessage(null);
+  };
+
+  const generateNotification = async () => {
+    try {
+      const res = await api.post("/notifications/generate", {
+        learner_id: learnerDetail.learner.id,
+        message_type: messageType,
+        custom_message: messageType === "custom" ? customMessage : null
+      });
+      setGeneratedMessage(res.data);
+      toast.success("Boodskap gegenereer!");
+    } catch (err) {
+      toast.error("Kon nie boodskap genereer nie");
+    }
+  };
+
+  const copyMessage = () => {
+    if (generatedMessage?.message) {
+      navigator.clipboard.writeText(generatedMessage.message);
+      toast.success("Boodskap gekopieer! Stuur via WhatsApp.");
+    }
+  };
+
+  const saveContact = async () => {
+    try {
+      await api.put(`/learners/${learnerDetail.learner.id}`, contactForm);
+      toast.success("Kontakbesonderhede opgedateer!");
+      setEditingContact(false);
+      loadLearnerDetail(learnerDetail.learner.id);
+    } catch (err) {
+      toast.error("Kon nie opdateer nie");
+    }
+  };
+
+  if (selectedLearner && learnerDetail) {
+    return (
+      <div className="space-y-6">
+        <button 
+          onClick={() => { setSelectedLearner(null); setLearnerDetail(null); }}
+          className="flex items-center gap-2 text-text-muted hover:text-text-primary"
+        >
+          <ArrowLeft className="w-4 h-4" /> Terug na lys
+        </button>
+
+        {loading ? (
+          <Card><p className="text-center">Laai...</p></Card>
+        ) : (
+          <>
+            {/* Learner Info Card */}
+            <Card testId="learner-detail-card">
+              <div className="flex items-start justify-between mb-4">
+                <div>
+                  <h2 className="font-heading text-2xl font-bold">
+                    {learnerDetail.learner.name} {learnerDetail.learner.surname}
+                  </h2>
+                  <p className="text-text-secondary">
+                    Graad {learnerDetail.learner.grade} | 
+                    Leesvlak: Graad {learnerDetail.learner.current_reading_level}
+                    {learnerDetail.learner.school_name && ` | ${learnerDetail.learner.school_name}`}
+                  </p>
+                </div>
+                <div className={`px-3 py-1 rounded-full text-sm font-medium ${
+                  learnerDetail.subscription?.active 
+                    ? "bg-primary-100 text-primary-700" 
+                    : "bg-accent-100 text-accent-700"
+                }`}>
+                  {learnerDetail.subscription?.active ? "Aktief" : "Onaktief"}
+                </div>
+              </div>
+
+              {/* Contact Details */}
+              <div className="border-t pt-4 mt-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="font-semibold">Kontakbesonderhede</h3>
+                  <button 
+                    onClick={() => setEditingContact(!editingContact)}
+                    className="text-primary-500 text-sm"
+                  >
+                    {editingContact ? "Kanselleer" : "Wysig"}
+                  </button>
+                </div>
+
+                {editingContact ? (
+                  <div className="space-y-3">
+                    <Input
+                      label="Ouer E-pos"
+                      type="email"
+                      value={contactForm.parent_email}
+                      onChange={(e) => setContactForm({...contactForm, parent_email: e.target.value})}
+                      testId="edit-parent-email"
+                    />
+                    <Input
+                      label="WhatsApp Nommer"
+                      value={contactForm.parent_whatsapp}
+                      onChange={(e) => setContactForm({...contactForm, parent_whatsapp: e.target.value})}
+                      placeholder="bv. 0821234567"
+                      testId="edit-parent-whatsapp"
+                    />
+                    <Input
+                      label="Telefoonnommer"
+                      value={contactForm.parent_phone}
+                      onChange={(e) => setContactForm({...contactForm, parent_phone: e.target.value})}
+                      testId="edit-parent-phone"
+                    />
+                    <Button onClick={saveContact} testId="save-contact-btn">
+                      Stoor
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div className="flex items-center gap-2">
+                      <Mail className="w-4 h-4 text-text-muted" />
+                      <span>{learnerDetail.learner.parent_email || "Nie verskaf nie"}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <MessageSquare className="w-4 h-4 text-text-muted" />
+                      <span>{learnerDetail.learner.parent_whatsapp || "Nie verskaf nie"}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Phone className="w-4 h-4 text-text-muted" />
+                      <span>{learnerDetail.learner.parent_phone || "Nie verskaf nie"}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </Card>
+
+            {/* Stats Card */}
+            <div className="grid grid-cols-3 gap-4">
+              <Card className="text-center">
+                <div className="text-3xl font-bold text-primary-500">{learnerDetail.stats.exercises_completed}</div>
+                <div className="text-sm text-text-muted">Oefeninge</div>
+              </Card>
+              <Card className="text-center">
+                <div className="text-3xl font-bold text-primary-500">{learnerDetail.stats.average_score}%</div>
+                <div className="text-sm text-text-muted">Gemiddeld</div>
+              </Card>
+              <Card className="text-center">
+                <div className="text-3xl font-bold text-primary-500">{learnerDetail.stats.reading_wpm}</div>
+                <div className="text-sm text-text-muted">WPM</div>
+              </Card>
+            </div>
+
+            {/* Message Generator */}
+            <Card testId="message-generator">
+              <h3 className="font-heading font-bold mb-4 flex items-center gap-2">
+                <Bell className="w-5 h-5" /> Stuur Kennisgewing
+              </h3>
+              <p className="text-sm text-text-secondary mb-4">
+                Genereer 'n boodskap om via WhatsApp te stuur (kopieer en stuur self).
+              </p>
+
+              <div className="mb-4">
+                <label className="block text-sm font-semibold text-text-secondary mb-2">Boodskap Tipe</label>
+                <select
+                  className="input-field"
+                  value={messageType}
+                  onChange={(e) => setMessageType(e.target.value)}
+                  data-testid="message-type-select"
+                >
+                  <option value="progress_report">Vorderingsverslag</option>
+                  <option value="billing">Subskripsie Herinnering</option>
+                  <option value="custom">Persoonlike Boodskap</option>
+                </select>
+              </div>
+
+              {messageType === "custom" && (
+                <div className="mb-4">
+                  <label className="block text-sm font-semibold text-text-secondary mb-2">Jou Boodskap</label>
+                  <textarea
+                    className="input-field min-h-[100px]"
+                    value={customMessage}
+                    onChange={(e) => setCustomMessage(e.target.value)}
+                    placeholder="Tik jou boodskap hier..."
+                    data-testid="custom-message-input"
+                  />
+                </div>
+              )}
+
+              <Button onClick={generateNotification} className="w-full" testId="generate-message-btn">
+                Genereer Boodskap
+              </Button>
+
+              {generatedMessage && (
+                <div className="mt-4 p-4 bg-slate-50 rounded-xl">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-semibold">Gegenereerde Boodskap:</span>
+                    <button
+                      onClick={copyMessage}
+                      className="flex items-center gap-1 text-primary-500 hover:bg-primary-50 px-2 py-1 rounded"
+                      data-testid="copy-message-btn"
+                    >
+                      <ClipboardCopy className="w-4 h-4" /> Kopieer
+                    </button>
+                  </div>
+                  <pre className="whitespace-pre-wrap text-sm bg-white p-3 rounded border">
+                    {generatedMessage.message}
+                  </pre>
+                  {generatedMessage.parent_whatsapp && (
+                    <p className="text-sm text-text-muted mt-2">
+                      WhatsApp: {generatedMessage.parent_whatsapp}
+                    </p>
+                  )}
+                </div>
+              )}
+            </Card>
+
+            {/* Recent Results */}
+            <Card>
+              <h3 className="font-heading font-bold mb-4">Onlangse Resultate</h3>
+              {learnerDetail.recent_results?.length === 0 ? (
+                <p className="text-text-muted">Geen resultate nog nie</p>
+              ) : (
+                <div className="space-y-2">
+                  {learnerDetail.recent_results?.slice(0, 10).map((result, idx) => (
+                    <div key={result.id || idx} className="flex items-center justify-between py-2 border-b last:border-0">
+                      <div>
+                        <span className="font-medium">{result.exercise_type}</span>
+                        <span className="text-sm text-text-muted ml-2">
+                          {new Date(result.created_at).toLocaleDateString("af-ZA")}
+                        </span>
+                      </div>
+                      <div className={`px-2 py-1 rounded text-sm font-medium ${
+                        result.score >= 70 ? "bg-primary-100 text-primary-700" : "bg-accent-100 text-accent-700"
+                      }`}>
+                        {result.score}%
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  // Learner List View
+  return (
+    <div className="space-y-4">
+      <h2 className="font-heading text-lg font-bold">Alle Leerders</h2>
+      <p className="text-text-secondary text-sm">Klik op 'n leerder om hul volledige profiel, vordering en boodskappe te sien.</p>
+      {learners.length === 0 ? (
+        <Card><p className="text-text-muted">Geen leerders geregistreer nie</p></Card>
+      ) : (
+        learners.map(l => (
+          <Card 
+            key={l.learner.id} 
+            testId={`learner-${l.learner.id}`}
+            onClick={() => handleSelectLearner(l)}
+            className="cursor-pointer hover:border-primary-500"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-semibold">{l.learner.name} {l.learner.surname}</h3>
+                <p className="text-sm text-text-muted">
+                  Graad {l.learner.current_reading_level || l.learner.grade} | 
+                  {l.exercises_completed} oefeninge | 
+                  {l.average_score}% gemiddeld
+                  {l.learner.school_name && ` | ${l.learner.school_name}`}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className={`px-3 py-1 rounded-full text-sm font-medium ${
+                  l.subscription?.active 
+                    ? "bg-primary-100 text-primary-700" 
+                    : "bg-slate-100 text-text-muted"
+                }`}>
+                  {l.subscription?.type === "trial" && "Proef"}
+                  {l.subscription?.type === "monthly" && "Maandeliks"}
+                  {l.subscription?.type === "lifetime" && "Lewenslank"}
+                  {!l.subscription?.active && "Onaktief"}
+                </div>
+                <ChevronRight className="w-5 h-5 text-text-muted" />
+              </div>
+            </div>
+          </Card>
+        ))
+      )}
+    </div>
+  );
+};
+
 // Admin Dashboard
 const AdminDashboard = ({ onLogout }) => {
   const navigate = useNavigate();
