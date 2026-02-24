@@ -1167,50 +1167,152 @@ const ExercisePage = ({ user }) => {
                 </div>
               )}
 
-              {/* Comprehension/Spelling - Simple Answer Input */}
+              {/* Comprehension/Spelling - Questions from database */}
               {(exerciseType === "comprehension" || exerciseType === "spelling") && (
                 <div className="space-y-4">
-                  <p className="text-text-secondary">Tik jou antwoorde in:</p>
-                  {[1, 2, 3, 4, 5].map((num) => (
-                    <Input
-                      key={num}
-                      label={`Antwoord ${num}`}
-                      value={answers[num - 1] || ""}
-                      onChange={(e) => {
-                        const newAnswers = [...answers];
-                        newAnswers[num - 1] = e.target.value;
-                        setAnswers(newAnswers);
-                      }}
-                      testId={`answer-${num}`}
-                    />
-                  ))}
+                  {currentExercise?.questions && currentExercise.questions.length > 0 ? (
+                    <>
+                      {currentExercise.questions.map((question, idx) => (
+                        <div key={question.id || idx} className="bg-slate-50 rounded-xl p-4">
+                          <p className="font-semibold mb-3">{idx + 1}. {question.question_text}</p>
+                          
+                          {question.question_type === "multiple_choice" && question.options ? (
+                            <div className="space-y-2">
+                              {question.options.map((option, optIdx) => (
+                                <label key={optIdx} className="flex items-center gap-3 p-3 bg-white rounded-lg cursor-pointer hover:bg-primary-50 transition-colors">
+                                  <input
+                                    type="radio"
+                                    name={`question-${question.id}`}
+                                    value={option}
+                                    checked={answers[idx]?.answer === option}
+                                    onChange={() => {
+                                      const newAnswers = [...answers];
+                                      newAnswers[idx] = { question_id: question.id, answer: option };
+                                      setAnswers(newAnswers);
+                                    }}
+                                    className="w-5 h-5"
+                                  />
+                                  <span>{option}</span>
+                                </label>
+                              ))}
+                            </div>
+                          ) : (
+                            <Input
+                              placeholder="Tik jou antwoord hier..."
+                              value={answers[idx]?.answer || ""}
+                              onChange={(e) => {
+                                const newAnswers = [...answers];
+                                newAnswers[idx] = { question_id: question.id, answer: e.target.value };
+                                setAnswers(newAnswers);
+                              }}
+                              testId={`answer-${idx}`}
+                            />
+                          )}
+                        </div>
+                      ))}
+                    </>
+                  ) : (
+                    // Fallback for old-style exercises without structured questions
+                    <>
+                      <p className="text-text-secondary">Tik jou antwoorde in:</p>
+                      {[1, 2, 3, 4, 5].map((num) => (
+                        <Input
+                          key={num}
+                          label={`Antwoord ${num}`}
+                          value={answers[num - 1]?.answer || answers[num - 1] || ""}
+                          onChange={(e) => {
+                            const newAnswers = [...answers];
+                            newAnswers[num - 1] = { question_id: `q${num}`, answer: e.target.value };
+                            setAnswers(newAnswers);
+                          }}
+                          testId={`answer-${num}`}
+                        />
+                      ))}
+                    </>
+                  )}
                   <Button onClick={submitAnswers} className="w-full" testId="submit-answers-btn">
                     Dien In
                   </Button>
                 </div>
               )}
 
-              {/* Listening - Audio Player */}
+              {/* Listening - Audio Player with Questions */}
               {exerciseType === "listening" && (
-                <div className="text-center">
-                  <p className="text-text-secondary mb-4">Luister na die teks en beantwoord dan die vrae</p>
-                  <div className="flex items-center justify-center gap-2 mb-6">
-                    <Volume2 className="w-6 h-6 text-primary-500" />
-                    <span className="text-text-muted">Oudio deur admin opgelaai</span>
-                  </div>
-                  {[1, 2, 3].map((num) => (
-                    <Input
-                      key={num}
-                      label={`Antwoord ${num}`}
-                      value={answers[num - 1] || ""}
-                      onChange={(e) => {
-                        const newAnswers = [...answers];
-                        newAnswers[num - 1] = e.target.value;
-                        setAnswers(newAnswers);
-                      }}
-                      testId={`listening-answer-${num}`}
-                    />
-                  ))}
+                <div className="space-y-4">
+                  {/* Audio Player */}
+                  {currentExercise?.audio_url ? (
+                    <div className="bg-slate-50 rounded-xl p-4 mb-6">
+                      <p className="text-sm text-text-muted mb-2">Luister na die opname:</p>
+                      <audio 
+                        controls 
+                        src={`${BACKEND_URL}${currentExercise.audio_url}`} 
+                        className="w-full"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-center gap-2 mb-6 p-4 bg-slate-50 rounded-xl">
+                      <Volume2 className="w-6 h-6 text-primary-500" />
+                      <span className="text-text-muted">Geen oudio opgelaai nie</span>
+                    </div>
+                  )}
+                  
+                  {/* Questions */}
+                  {currentExercise?.questions && currentExercise.questions.length > 0 ? (
+                    currentExercise.questions.map((question, idx) => (
+                      <div key={question.id || idx} className="bg-slate-50 rounded-xl p-4">
+                        <p className="font-semibold mb-3">{idx + 1}. {question.question_text}</p>
+                        
+                        {question.question_type === "multiple_choice" && question.options ? (
+                          <div className="space-y-2">
+                            {question.options.map((option, optIdx) => (
+                              <label key={optIdx} className="flex items-center gap-3 p-3 bg-white rounded-lg cursor-pointer hover:bg-primary-50 transition-colors">
+                                <input
+                                  type="radio"
+                                  name={`question-${question.id}`}
+                                  value={option}
+                                  checked={answers[idx]?.answer === option}
+                                  onChange={() => {
+                                    const newAnswers = [...answers];
+                                    newAnswers[idx] = { question_id: question.id, answer: option };
+                                    setAnswers(newAnswers);
+                                  }}
+                                  className="w-5 h-5"
+                                />
+                                <span>{option}</span>
+                              </label>
+                            ))}
+                          </div>
+                        ) : (
+                          <Input
+                            placeholder="Tik jou antwoord hier..."
+                            value={answers[idx]?.answer || ""}
+                            onChange={(e) => {
+                              const newAnswers = [...answers];
+                              newAnswers[idx] = { question_id: question.id, answer: e.target.value };
+                              setAnswers(newAnswers);
+                            }}
+                            testId={`listening-answer-${idx}`}
+                          />
+                        )}
+                      </div>
+                    ))
+                  ) : (
+                    <>
+                      {[1, 2, 3].map((num) => (
+                        <Input
+                          key={num}
+                          label={`Antwoord ${num}`}
+                          value={answers[num - 1]?.answer || ""}
+                          onChange={(e) => {
+                            const newAnswers = [...answers];
+                            newAnswers[num - 1] = { question_id: `q${num}`, answer: e.target.value };
+                            setAnswers(newAnswers);
+                          }}
+                          testId={`listening-answer-${num}`}
+                        />
+                      ))}
+                    </>
+                  )}
                   <Button onClick={submitAnswers} className="w-full" testId="submit-listening-btn">
                     Dien In
                   </Button>
