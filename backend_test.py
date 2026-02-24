@@ -12,6 +12,9 @@ class LeesIsDuidelikAPITester:
         self.tests_passed = 0
         self.school_id = None
         self.school_code = None
+        self.test_text_id = None
+        self.test_listening_text_id = None
+        self.test_learner_id = None
         print(f"🎯 Testing Lees is Duidelik API at {base_url}")
 
     def run_test(self, name, method, endpoint, expected_status, data=None, headers=None, print_response=False):
