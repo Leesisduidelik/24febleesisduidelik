@@ -1362,22 +1362,29 @@ const AdminDashboard = ({ onLogout }) => {
   const [learners, setLearners] = useState([]);
   const [texts, setTexts] = useState([]);
   const [invitations, setInvitations] = useState([]);
+  const [schools, setSchools] = useState([]);
+  const [schoolCodes, setSchoolCodes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [newText, setNewText] = useState({ title: "", content: "", grade_level: 1, text_type: "comprehension" });
   const [generateForm, setGenerateForm] = useState({ grade_level: 1, text_type: "comprehension", topic: "" });
   const [inviteNote, setInviteNote] = useState("");
+  const [schoolCodeForm, setSchoolCodeForm] = useState({ school_id: "", max_uses: 100, note: "" });
 
   useEffect(() => {
     Promise.all([
       api.get("/progress/all"),
       api.get("/texts"),
-      api.get("/invitations")
+      api.get("/invitations"),
+      api.get("/schools").catch(() => ({ data: [] })),
+      api.get("/school-codes").catch(() => ({ data: [] }))
     ])
-    .then(([learnersRes, textsRes, invitesRes]) => {
+    .then(([learnersRes, textsRes, invitesRes, schoolsRes, schoolCodesRes]) => {
       setLearners(learnersRes.data);
       setTexts(textsRes.data);
       setInvitations(invitesRes.data);
+      setSchools(schoolsRes.data);
+      setSchoolCodes(schoolCodesRes.data);
     })
     .catch(console.error)
     .finally(() => setLoading(false));
