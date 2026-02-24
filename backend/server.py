@@ -107,7 +107,18 @@ class ReadingTestResult(BaseModel):
 
 class ExerciseSubmission(BaseModel):
     exercise_id: str
-    answers: List[str]
+    answers: List[Dict[str, Any]]  # List of {question_id, answer} pairs
+    time_seconds: Optional[float] = None
+
+class NotificationCreate(BaseModel):
+    learner_id: str
+    message_type: str  # progress_report, billing, custom
+    custom_message: Optional[str] = None
+
+class LearnerUpdate(BaseModel):
+    parent_email: Optional[str] = None
+    parent_whatsapp: Optional[str] = None
+    parent_phone: Optional[str] = None
 
 class AudioAnalysisResult(BaseModel):
     transcription: str
