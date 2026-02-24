@@ -1476,6 +1476,7 @@ const AdminDashboard = ({ onLogout }) => {
             <div className="flex gap-1 overflow-x-auto">
               {[
                 { id: "overview", icon: Home, label: "Oorsig" },
+                { id: "schools", icon: Building2, label: "Skole" },
                 { id: "invitations", icon: User, label: "Uitnodigings" },
                 { id: "learners", icon: Users, label: "Leerders" },
                 { id: "texts", icon: FileText, label: "Tekste" },
