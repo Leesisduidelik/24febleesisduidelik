@@ -1867,6 +1867,19 @@ const LearnersTab = ({ learners, setLearners }) => {
     }
   };
 
+  const generateParentLink = async () => {
+    try {
+      const res = await api.post("/parent/generate-link", {
+        learner_id: learnerDetail.learner.id
+      });
+      const parentUrl = `${window.location.origin}/parent/${res.data.token}`;
+      navigator.clipboard.writeText(parentUrl);
+      toast.success("Ouer portaal skakel gekopieer!");
+    } catch (err) {
+      toast.error("Kon nie skakel skep nie");
+    }
+  };
+
   if (selectedLearner && learnerDetail) {
     return (
       <div className="space-y-6">
