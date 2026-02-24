@@ -449,6 +449,88 @@ async def delete_invitation_code(code: str, current_user: dict = Depends(get_cur
         raise HTTPException(status_code=404, detail="Kode nie gevind of reeds gebruik")
     return {"message": "Kode verwyder"}
 
+# School Registration Routes
+@api_router.post("/schools/register")
+async def register_school(school: SchoolRegistration):
+    """Register a school for bulk learner registration"""
+    school_id = str(uuid.uuid4())
+    now = datetime.now(timezone.utc).isoformat()
+    
+    school_doc = {
+        "id": school_id,
+        "school_name": school.school_name,
+        "contact_person": school.contact_person,
+        "contact_email": school.contact_email,
+        "contact_whatsapp": school.contact_whatsapp,
+        "contact_phone": school.contact_phone,
+        "principal_contact": school.principal_contact,
+        "school_email": school.school_email,
+        "learner_count": school.learner_count,
+        "status": "pending",  # pending, approved, rejected
+        "school_code": None,
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    await db.schools.insert_one(school_doc)
+    return {"id": school_id, "message": "Skool registrasie ontvang"}
+
+@api_router.get("/schools")
+async def get_schools(current_user: dict = Depends(get_current_user)):
+    """Get all registered schools (admin only)"""
+    if current_user["user_type"] != "admin":
+        raise HTTPException(status_code=403, detail="Slegs admin toegang")
+    
+    schools = await db.schools.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return schools
+
+@api_router.post("/schools/{school_id}/generate-code")
+async def generate_school_code(school_id: str, data: SchoolCodeCreate, current_user: dict = Depends(get_current_user)):
+    """Generate a school code that allows multiple learners to register"""
+    if current_user["user_type"] != "admin":
+        raise HTTPException(status_code=403, detail="Slegs admin toegang")
+    
+    # Check if school exists
+    school = await db.schools.find_one({"id": school_id}, {"_id": 0})
+    if not school:
+        raise HTTPException(status_code=404, detail="Skool nie gevind nie")
+    
+    # Generate a unique school code (starts with SCH-)
+    import random
+    import string
+    code = 'SCH-' + ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
+    
+    now = datetime.now(timezone.utc).isoformat()
+    school_code_doc = {
+        "id": str(uuid.uuid4()),
+        "code": code,
+        "school_id": school_id,
+        "school_name": school["school_name"],
+        "max_uses": data.max_uses,
+        "uses": 0,
+        "note": data.note,
+        "created_at": now
+    }
+    
+    await db.school_codes.insert_one(school_code_doc)
+    
+    # Update school with the code
+    await db.schools.update_one(
+        {"id": school_id},
+        {"$set": {"school_code": code, "status": "approved", "updated_at": now}}
+    )
+    
+    return {"code": code, "max_uses": data.max_uses, "message": "Skoolkode geskep"}
+
+@api_router.get("/school-codes")
+async def get_school_codes(current_user: dict = Depends(get_current_user)):
+    """Get all school codes (admin only)"""
+    if current_user["user_type"] != "admin":
+        raise HTTPException(status_code=403, detail="Slegs admin toegang")
+    
+    codes = await db.school_codes.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return codes
+
 # Reading Level Test
 @api_router.post("/reading-test/submit")
 async def submit_reading_test(result: ReadingTestResult, current_user: dict = Depends(get_current_user)):
