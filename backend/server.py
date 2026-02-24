@@ -314,12 +314,28 @@ async def create_text(text: TextCreate, current_user: dict = Depends(get_current
     text_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
     
+    # Process questions if provided
+    processed_questions = []
+    if text.questions:
+        for i, q in enumerate(text.questions):
+            processed_questions.append({
+                "id": str(uuid.uuid4()),
+                "question_text": q.get("question_text", ""),
+                "question_type": q.get("question_type", "typed"),  # multiple_choice or typed
+                "options": q.get("options", []),
+                "correct_answer": q.get("correct_answer", ""),
+                "points": q.get("points", 10),
+                "order": i + 1
+            })
+    
     text_doc = {
         "id": text_id,
         "title": text.title,
         "content": text.content,
         "grade_level": text.grade_level,
         "text_type": text.text_type,
+        "questions": processed_questions,
+        "audio_url": text.audio_url,
         "is_ai_generated": False,
         "created_at": now
     }
