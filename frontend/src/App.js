@@ -121,6 +121,36 @@ const Input = ({ label, error, testId, ...props }) => (
   </div>
 );
 
+// Password Input with visibility toggle
+const PasswordInput = ({ label, error, testId, value, onChange, ...props }) => {
+  const [showPassword, setShowPassword] = useState(false);
+  
+  return (
+    <div className="mb-4">
+      {label && <label className="block text-sm font-semibold text-text-secondary mb-2">{label}</label>}
+      <div className="relative">
+        <input 
+          type={showPassword ? "text" : "password"}
+          className={`input-field pr-12 ${error ? "border-accent-500" : ""}`} 
+          data-testid={testId}
+          value={value}
+          onChange={onChange}
+          {...props} 
+        />
+        <button
+          type="button"
+          onClick={() => setShowPassword(!showPassword)}
+          className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-text-muted hover:text-text-primary transition-colors"
+          data-testid={`${testId}-toggle`}
+        >
+          {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+        </button>
+      </div>
+      {error && <p className="text-accent-500 text-sm mt-1">{error}</p>}
+    </div>
+  );
+};
+
 const ProgressBar = ({ value, max = 100, label }) => (
   <div className="mb-4">
     {label && <div className="flex justify-between mb-2">
