@@ -565,6 +565,20 @@ def main():
     test_results.append(("Learner Authentication", tester.test_learner_login()))
     test_results.append(("Learner Login Flow", tester.test_password_login_flow()))
     
+    # NEW FEATURES TESTING - Text Management with Questions
+    test_results.append(("Create Text with Questions", tester.test_create_text_with_questions()))
+    test_results.append(("Create Listening Text", tester.test_create_listening_text()))
+    test_results.append(("Get Texts List", tester.test_get_texts()))
+    test_results.append(("Get Texts by Type", tester.test_get_texts_by_type()))
+    
+    # NEW FEATURES TESTING - Learner Management
+    test_results.append(("Get Learner Detail", tester.test_learner_detail_endpoint()))
+    test_results.append(("Update Learner Contact", tester.test_update_learner_contact()))
+    
+    # NEW FEATURES TESTING - Notification Generator  
+    test_results.append(("Generate Notification", tester.test_notification_generator()))
+    test_results.append(("Get Notifications List", tester.test_get_notifications()))
+    
     # Print summary
     print("\n" + "=" * 60)
     print("📊 TEST SUMMARY")
