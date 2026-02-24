@@ -717,24 +717,71 @@ async def submit_exercise(submission: ExerciseSubmission, current_user: dict = D
     if current_user["user_type"] != "learner":
         raise HTTPException(status_code=403, detail="Slegs leerders")
     
+    # Get the exercise/text to check answers against
+    text = await db.texts.find_one({"id": submission.exercise_id}, {"_id": 0})
+    
     exercise_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
     
-    # Calculate score (simplified - would need actual answer checking)
-    score = len([a for a in submission.answers if a.strip()]) * 20
-    score = min(score, 100)
+    # Auto-grade answers against correct answers
+    total_points = 0
+    earned_points = 0
+    graded_answers = []
+    
+    if text and text.get("questions"):
+        questions = {q["id"]: q for q in text["questions"]}
+        
+        for answer in submission.answers:
+            q_id = answer.get("question_id")
+            user_answer = answer.get("answer", "").strip().lower()
+            
+            if q_id in questions:
+                question = questions[q_id]
+                correct_answer = question.get("correct_answer", "").strip().lower()
+                points = question.get("points", 10)
+                total_points += points
+                
+                # Check if answer is correct
+                is_correct = user_answer == correct_answer
+                if is_correct:
+                    earned_points += points
+                
+                graded_answers.append({
+                    "question_id": q_id,
+                    "user_answer": answer.get("answer"),
+                    "correct_answer": question.get("correct_answer"),
+                    "is_correct": is_correct,
+                    "points_earned": points if is_correct else 0
+                })
+    else:
+        # Fallback for old-style submissions
+        total_points = len(submission.answers) * 20
+        earned_points = len([a for a in submission.answers if isinstance(a, dict) and a.get("answer", "").strip()]) * 20
+    
+    score = round((earned_points / total_points * 100) if total_points > 0 else 0)
     
     exercise_doc = {
         "id": exercise_id,
         "learner_id": current_user["user_id"],
         "original_exercise_id": submission.exercise_id,
-        "answers": submission.answers,
+        "exercise_type": text.get("text_type") if text else "unknown",
+        "answers": graded_answers if graded_answers else submission.answers,
         "score": score,
+        "total_points": total_points,
+        "earned_points": earned_points,
+        "time_seconds": submission.time_seconds,
         "created_at": now
     }
     
     await db.exercise_results.insert_one(exercise_doc)
-    return {"score": score, "message": f"Jy het {score}% behaal!"}
+    
+    return {
+        "score": score, 
+        "message": f"Jy het {score}% behaal!",
+        "graded_answers": graded_answers,
+        "total_points": total_points,
+        "earned_points": earned_points
+    }
 
 # Progress Routes
 @api_router.get("/progress")
