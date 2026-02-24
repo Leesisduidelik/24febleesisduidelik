@@ -4,9 +4,9 @@
 **App Name:** Lees is Duidelik  
 **Language:** Afrikaans  
 **Platform:** Progressive Web App (PWA)  
-**Target Audience:** South African primary school learners (Grade 1-7), parents/guardians  
+**Target Audience:** South African primary school learners (Grade 1-7), parents/guardians, schools  
 **Created:** January 2026
-**Last Updated:** January 2026
+**Last Updated:** February 24, 2026
 
 ## Original Problem Statement
 Build an Afrikaans reading education web app to help learners improve reading skills through:
@@ -29,12 +29,17 @@ Build an Afrikaans reading education web app to help learners improve reading sk
 - Provides permission for registration
 - Monitors child's progress
 
+### School Administrator
+- Registers school for bulk learner access
+- Receives school code for learners to use
+- Can track multiple learners from same school
+
 ### Admin/Teacher (App Owner)
 - Single admin managing content and learners
 - Uploads listening audio in native Afrikaans
 - Monitors all learner progress
 - Generates AI content when needed
-- Creates invitation codes for new learners
+- Creates invitation codes and school codes for new learners
 
 ## Core Requirements (Static)
 
@@ -44,6 +49,8 @@ Build an Afrikaans reading education web app to help learners improve reading sk
 - [x] Learner login
 - [x] JWT-based authentication
 - [x] Invitation code system for controlled registration
+- [x] **NEW: Show/hide password toggle on login and registration**
+- [x] **NEW: School registration with school codes**
 
 ### Reading Level Test
 - [x] Initial assessment on registration
@@ -62,6 +69,8 @@ Build an Afrikaans reading education web app to help learners improve reading sk
 - [x] Audio upload for listening tests
 - [x] Delete texts
 - [x] Invitation code management
+- [x] **NEW: School registration management**
+- [x] **NEW: School code generation (SCH-XXXXXX format)**
 
 ### Progress Tracking
 - [x] Learner dashboard with stats
@@ -75,11 +84,11 @@ Build an Afrikaans reading education web app to help learners improve reading sk
 - [x] Monthly subscription: R100/month
 - [x] Once-off payment: R399 lifetime
 
-## What's Been Implemented (January 2026)
+## What's Been Implemented
 
-### Backend (FastAPI + MongoDB)
+### January 2026
 - Complete authentication system
-- **Invitation code system** for controlled learner registration
+- Invitation code system for controlled learner registration
 - Reading test submission and level calculation
 - Text CRUD operations
 - AI text generation endpoint
@@ -89,35 +98,66 @@ Build an Afrikaans reading education web app to help learners improve reading sk
 - Progress tracking APIs
 - Stripe checkout integration
 - Subscription status checking
-
-### Frontend (React + Tailwind)
 - Responsive landing page in Afrikaans
-- **Diverse South African imagery** (Black, Coloured, Indian, White children)
-- Registration flow with parent permission and **invitation code**
+- Diverse South African imagery
+- Registration flow with parent permission
 - Login (admin/learner tabs)
 - Reading level test interface
 - Learner dashboard with progress
 - All 4 exercise types
 - Audio recording for reading aloud
-- Admin dashboard with tabs (Overview, **Invitations**, Learners, Texts, Generate)
+- Admin dashboard with tabs
 - Subscription/payment page
 - Mobile-first design with bottom navigation
 
-### Integrations
-- OpenAI GPT-5.2 for Afrikaans text generation
-- OpenAI Whisper for speech-to-text
-- Stripe for payments (ZAR currency)
-- MongoDB for data persistence
+### February 24, 2026
+- **Show/Hide Password Toggle**: Eye icon on password fields to reveal/hide password
+- **School Registration System**: 
+  - New "Skool" tab on registration page
+  - School registration form with: school name, contact person, email, WhatsApp, phone, principal contact, estimated learners
+  - Schools management tab in admin dashboard
+  - School code generation (SCH-XXXXXX format) for bulk learner registration
+  - School codes can be used by multiple learners (configurable limit: 50-1000)
+- **Improved Navigation**: Better routing after registration
 
-## How to Invite Learners
+## Scalability / Concurrent Access
+- The platform is built on FastAPI + MongoDB which can handle **hundreds to thousands of concurrent users**
+- Each school gets a unique code that their learners can share
+- No practical limit on simultaneous learner sessions
 
-1. Login as Admin
-2. Go to "Uitnodigings" (Invitations) tab
-3. Click "Skep Uitnodigingskode"
-4. Copy the link and send to parent/learner
-5. They can register using that code
+## How to Use
 
-**Invite Link Format:** `https://[your-app-url]/register?code=ABC12345`
+### For Individual Learners
+1. Get an invitation code from admin
+2. Go to register page → Leerder tab
+3. Enter code and fill in details
+4. Complete reading test
+5. Start exercises
+
+### For Schools
+1. Go to register page → Skool tab
+2. Fill in school details (name, contacts, estimated learners)
+3. Admin will approve and generate a school code (SCH-XXXXXX)
+4. Share this code with all learners at your school
+5. Each learner registers with same code
+
+### For Admin
+1. Login at /login → Admin tab
+2. View Schools tab to see pending registrations
+3. Generate school codes for approved schools
+4. Monitor learners and progress
+
+## Technical Stack
+- **Frontend:** React 18, Tailwind CSS, Framer Motion, Sonner
+- **Backend:** FastAPI, Motor (async MongoDB)
+- **Database:** MongoDB
+- **AI:** OpenAI GPT-5.2, Whisper
+- **Payments:** Stripe
+- **Hosting:** Emergent Platform
+
+## Admin Credentials
+- Email: admin@leesisduidelik.co.za
+- Password: Admin123!
 
 ## Prioritized Backlog
 
@@ -126,6 +166,8 @@ Build an Afrikaans reading education web app to help learners improve reading sk
 - [x] Reading level test
 - [x] Basic exercises
 - [x] Payment integration
+- [x] School registration system
+- [x] Password visibility toggle
 
 ### P1 (High Priority)
 - [ ] Admin audio upload UI improvements
@@ -145,20 +187,8 @@ Build an Afrikaans reading education web app to help learners improve reading sk
 - [ ] Social sharing
 - [ ] Leaderboards
 
-## Technical Stack
-- **Frontend:** React 18, Tailwind CSS, Framer Motion, Sonner
-- **Backend:** FastAPI, Motor (async MongoDB)
-- **Database:** MongoDB
-- **AI:** OpenAI GPT-5.2, Whisper
-- **Payments:** Stripe
-- **Hosting:** Emergent Platform
-
-## Admin Credentials
-- Email: admin@leesisduidelik.co.za
-- Password: Admin123!
-
 ## Next Steps
-1. Test with real learners
+1. Test school registration flow with real schools
 2. Upload more Afrikaans content
 3. Record native audio for listening tests
 4. Monitor subscription conversions
