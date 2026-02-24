@@ -275,6 +275,10 @@ class LeesIsDuidelikAPITester:
             print("❌ Failed to register test learner")
             return False
         
+        # Store learner info for later tests
+        if 'user_id' in reg_response:
+            self.test_learner_id = reg_response['user_id']
+        
         # Now test actual login
         login_success, login_response = self.run_test(
             "Learner Login Flow",
@@ -286,6 +290,238 @@ class LeesIsDuidelikAPITester:
         )
         
         return login_success
+
+    def test_create_text_with_questions(self):
+        """Test creating text with questions (comprehension)"""
+        if not self.admin_token:
+            print("❌ Admin token not available for text creation test")
+            return False
+        
+        headers = {"Authorization": f"Bearer {self.admin_token}"}
+        text_data = {
+            "title": "Test Begripstoets",
+            "content": "Die son skyn helder. Die kinders speel in die tuin. Hulle is gelukkig.",
+            "grade_level": 3,
+            "text_type": "comprehension",
+            "questions": [
+                {
+                    "question_text": "Waar speel die kinders?",
+                    "question_type": "multiple_choice",
+                    "options": ["In die huis", "In die tuin", "By die skool", "In die park"],
+                    "correct_answer": "In die tuin",
+                    "points": 10
+                },
+                {
+                    "question_text": "Hoe voel die kinders?",
+                    "question_type": "typed",
+                    "correct_answer": "gelukkig",
+                    "points": 10
+                }
+            ]
+        }
+        
+        success, response = self.run_test(
+            "Create Text with Questions",
+            "POST",
+            "/texts",
+            200,
+            data=text_data,
+            headers=headers,
+            print_response=True
+        )
+        if success and 'id' in response:
+            self.test_text_id = response['id']
+            print(f"   📝 Text created with ID: {self.test_text_id}")
+        return success
+
+    def test_create_listening_text(self):
+        """Test creating listening text"""
+        if not self.admin_token:
+            print("❌ Admin token not available for listening text creation")
+            return False
+        
+        headers = {"Authorization": f"Bearer {self.admin_token}"}
+        text_data = {
+            "title": "Test Luistertoets",
+            "content": "Luister na die klanke en beantwoord die vrae.",
+            "grade_level": 2,
+            "text_type": "listening",
+            "questions": [
+                {
+                    "question_text": "Watter klank hoor jy eerste?",
+                    "question_type": "multiple_choice",
+                    "options": ["A", "E", "I", "O"],
+                    "correct_answer": "A",
+                    "points": 5
+                }
+            ]
+        }
+        
+        success, response = self.run_test(
+            "Create Listening Text",
+            "POST",
+            "/texts",
+            200,
+            data=text_data,
+            headers=headers,
+            print_response=True
+        )
+        if success and 'id' in response:
+            self.test_listening_text_id = response['id']
+            print(f"   🎧 Listening text created with ID: {self.test_listening_text_id}")
+        return success
+
+    def test_get_texts(self):
+        """Test getting texts list"""
+        success, response = self.run_test(
+            "Get Texts List",
+            "GET",
+            "/texts",
+            200,
+            print_response=True
+        )
+        return success
+
+    def test_get_texts_by_type(self):
+        """Test getting texts filtered by type"""
+        success, response = self.run_test(
+            "Get Comprehension Texts",
+            "GET",
+            "/texts?text_type=comprehension",
+            200,
+            print_response=True
+        )
+        return success
+
+    def test_learner_detail_endpoint(self):
+        """Test individual learner detail endpoint"""
+        if not self.admin_token or not hasattr(self, 'test_learner_id'):
+            print("❌ Admin token or test learner ID not available")
+            return False
+        
+        headers = {"Authorization": f"Bearer {self.admin_token}"}
+        # Use the learner from registration test
+        learner_id = getattr(self, 'test_learner_id', self.learner_token)
+        
+        # If we don't have specific learner ID, get from learners list first
+        if not hasattr(self, 'test_learner_id'):
+            # Get all progress first to find a learner ID
+            progress_success, progress_response = self.run_test(
+                "Get All Progress (to find learner)",
+                "GET",
+                "/progress/all",
+                200,
+                headers=headers
+            )
+            if progress_success and progress_response and len(progress_response) > 0:
+                learner_id = progress_response[0]['learner']['id']
+            else:
+                print("❌ No learners found for detail test")
+                return False
+        
+        success, response = self.run_test(
+            "Get Learner Detail",
+            "GET",
+            f"/learners/{learner_id}",
+            200,
+            headers=headers,
+            print_response=True
+        )
+        return success
+
+    def test_update_learner_contact(self):
+        """Test updating learner contact details"""
+        if not self.admin_token:
+            print("❌ Admin token not available for learner update test")
+            return False
+        
+        headers = {"Authorization": f"Bearer {self.admin_token}"}
+        # Get a learner ID first
+        progress_success, progress_response = self.run_test(
+            "Get All Progress (for update)",
+            "GET",
+            "/progress/all",
+            200,
+            headers=headers
+        )
+        
+        if not progress_success or not progress_response or len(progress_response) == 0:
+            print("❌ No learners found for update test")
+            return False
+        
+        learner_id = progress_response[0]['learner']['id']
+        
+        update_data = {
+            "parent_email": "updated_parent@test.com",
+            "parent_whatsapp": "0821234567",
+            "parent_phone": "0123456789"
+        }
+        
+        success, response = self.run_test(
+            "Update Learner Contact Details",
+            "PUT",
+            f"/learners/{learner_id}",
+            200,
+            data=update_data,
+            headers=headers,
+            print_response=True
+        )
+        return success
+
+    def test_notification_generator(self):
+        """Test notification generator endpoint"""
+        if not self.admin_token:
+            print("❌ Admin token not available for notification test")
+            return False
+        
+        headers = {"Authorization": f"Bearer {self.admin_token}"}
+        # Get a learner ID first
+        progress_success, progress_response = self.run_test(
+            "Get All Progress (for notification)",
+            "GET",
+            "/progress/all",
+            200,
+            headers=headers
+        )
+        
+        if not progress_success or not progress_response or len(progress_response) == 0:
+            print("❌ No learners found for notification test")
+            return False
+        
+        learner_id = progress_response[0]['learner']['id']
+        
+        notification_data = {
+            "learner_id": learner_id,
+            "message_type": "progress_report"
+        }
+        
+        success, response = self.run_test(
+            "Generate Notification Message",
+            "POST",
+            "/notifications/generate",
+            200,
+            data=notification_data,
+            headers=headers,
+            print_response=True
+        )
+        return success
+
+    def test_get_notifications(self):
+        """Test getting notifications list"""
+        if not self.admin_token:
+            print("❌ Admin token not available for notifications list")
+            return False
+        
+        headers = {"Authorization": f"Bearer {self.admin_token}"}
+        success, response = self.run_test(
+            "Get Notifications List",
+            "GET",
+            "/notifications",
+            200,
+            headers=headers,
+            print_response=True
+        )
+        return success
 
     def test_api_health(self):
         """Test API root endpoint"""
