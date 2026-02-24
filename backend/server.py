@@ -121,6 +121,18 @@ class LearnerUpdate(BaseModel):
     parent_whatsapp: Optional[str] = None
     parent_phone: Optional[str] = None
 
+class ParentLinkCreate(BaseModel):
+    learner_id: str
+
+class ParentOTPRequest(BaseModel):
+    whatsapp_number: str
+    parent_token: str
+
+class ParentOTPVerify(BaseModel):
+    whatsapp_number: str
+    otp: str
+    parent_token: str
+
 class AudioAnalysisResult(BaseModel):
     transcription: str
     word_count: int
