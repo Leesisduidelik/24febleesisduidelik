@@ -206,10 +206,23 @@ async def register_learner(learner: LearnerCreate):
     if not learner.parent_permission:
         raise HTTPException(status_code=400, detail="Ouer toestemming is nodig")
     
-    # Validate invitation code
-    invitation = await db.invitation_codes.find_one({"code": learner.invitation_code, "used": False})
-    if not invitation:
-        raise HTTPException(status_code=400, detail="Ongeldige of gebruikte uitnodigingskode")
+    school_id = None
+    school_name = None
+    
+    # Check if it's a school code (starts with SCH-)
+    if learner.invitation_code.startswith("SCH-"):
+        school_code = await db.school_codes.find_one({"code": learner.invitation_code})
+        if not school_code:
+            raise HTTPException(status_code=400, detail="Ongeldige skoolkode")
+        if school_code["uses"] >= school_code["max_uses"]:
+            raise HTTPException(status_code=400, detail="Skoolkode het maksimum gebruik bereik")
+        school_id = school_code["school_id"]
+        school_name = school_code["school_name"]
+    else:
+        # Validate regular invitation code
+        invitation = await db.invitation_codes.find_one({"code": learner.invitation_code, "used": False})
+        if not invitation:
+            raise HTTPException(status_code=400, detail="Ongeldige of gebruikte uitnodigingskode")
     
     existing = await db.learners.find_one({"username": learner.username})
     if existing:
@@ -218,11 +231,17 @@ async def register_learner(learner: LearnerCreate):
     learner_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
     
-    # Mark invitation code as used
-    await db.invitation_codes.update_one(
-        {"code": learner.invitation_code},
-        {"$set": {"used": True, "used_by": learner_id, "used_at": now}}
-    )
+    # Mark invitation code as used (for regular codes) or increment uses (for school codes)
+    if learner.invitation_code.startswith("SCH-"):
+        await db.school_codes.update_one(
+            {"code": learner.invitation_code},
+            {"$inc": {"uses": 1}}
+        )
+    else:
+        await db.invitation_codes.update_one(
+            {"code": learner.invitation_code},
+            {"$set": {"used": True, "used_by": learner_id, "used_at": now}}
+        )
     
     learner_doc = {
         "id": learner_id,
@@ -234,6 +253,8 @@ async def register_learner(learner: LearnerCreate):
         "parent_permission": learner.parent_permission,
         "current_reading_level": learner.grade,
         "invitation_code": learner.invitation_code,
+        "school_id": school_id,
+        "school_name": school_name,
         "created_at": now,
         "updated_at": now
     }
