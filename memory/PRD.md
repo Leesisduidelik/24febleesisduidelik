@@ -8,229 +8,168 @@
 **Created:** January 2026
 **Last Updated:** February 24, 2026
 
-## Original Problem Statement
-Build an Afrikaans reading education web app to help learners improve reading skills through:
-1. Learner registration with parental permission
-2. Initial reading level assessment (20 WPM per grade level)
-3. Four exercise types: Comprehension, Reading Aloud, Listening, Spelling
-4. AI-generated and manually uploaded Afrikaans texts
-5. Audio recording analysis for reading aloud exercises
-6. Progress tracking for learners and admin
-7. 7-day free trial with subscription (R100/month or R399 once-off)
+## Live Links
+- **App URL:** https://app-preview-237.preview.emergentagent.com
+- **Registration (for learners):** https://app-preview-237.preview.emergentagent.com/register
+- **QR Code:** https://app-preview-237.preview.emergentagent.com/qrcode.png
 
-## User Personas
+## Admin Credentials
+- Email: admin@leesisduidelik.co.za
+- Password: Admin123!
 
-### Learner (Primary User)
-- Age: 6-13 years (Grade 1-7)
-- Needs: Simple, child-friendly interface
-- Goal: Improve Afrikaans reading skills through practice
+## Core Features Implemented
 
-### Parent/Guardian
-- Provides permission for registration
-- Monitors child's progress
-- Receives WhatsApp notifications about progress
-
-### School Administrator
-- Registers school for bulk learner access
-- Receives school code for learners to use
-- Can track multiple learners from same school
-
-### Admin/Teacher (App Owner)
-- Single admin managing content and learners
-- Uploads listening audio in native Afrikaans
-- Monitors all learner progress
-- Generates AI content when needed
-- Creates invitation codes and school codes for new learners
-- Sends progress reports and billing reminders
-
-## Core Requirements (Static)
-
-### Authentication
+### Authentication & Registration
 - [x] Admin login (email/password)
-- [x] Learner registration (name, surname, grade, username, password, parent permission)
-- [x] Learner login
+- [x] Learner registration with invitation codes
+- [x] School registration with school codes (SCH-XXXXXX)
+- [x] Show/hide password toggle
 - [x] JWT-based authentication
-- [x] Invitation code system for controlled registration
-- [x] Show/hide password toggle on login and registration
-- [x] School registration with school codes
 
-### Reading Level Test
-- [x] Initial assessment on registration
-- [x] WPM calculation
-- [x] Automatic grade level assignment (20 WPM per grade)
-
-### Exercises
-- [x] **Comprehension (Begripstoets)** - read text, answer questions
-  - Multiple choice OR typed answer support
-  - Auto-grading against correct answers
-- [x] **Reading Aloud (Hardoplees)** - record audio, AI analysis
-  - WPM calculation
-  - Level determination
-- [x] **Listening (Luistertoets)** - admin-uploaded audio
-  - Questions with multiple choice OR typed answers
-  - Audio playback for learners
-- [x] **Spelling** - word lists with audio
+### Exercise Types
+- [x] **Begripstoets (Comprehension)** - Multiple choice OR typed answers, auto-graded
+- [x] **Hardoplees (Reading Aloud)** - Record audio, WPM calculation, level determination
+- [x] **Luistertoets (Listening)** - Admin audio upload, questions with answers
+- [x] **Spelling** - Word lists with audio support
 
 ### Content Management (Admin)
-- [x] Manual text upload with questions
-- [x] **Question Builder**: Add questions with:
-  - Question text
-  - Type: Multiple Choice or Typed Answer
-  - Multiple choice options
-  - Correct answer
+- [x] Question Builder with:
+  - Multiple choice questions
+  - Typed answer questions
+  - Correct answers for auto-grading
   - Points per question
-- [x] **Audio Upload**: For listening/spelling tests
-  - Admin records and uploads their own reading
-  - Audio attached to specific texts
-- [x] AI text generation (GPT-5.2 via Emergent)
-- [x] Delete texts
-- [x] Invitation code management
-- [x] School registration management
-- [x] School code generation (SCH-XXXXXX format)
+- [x] Audio Upload for listening/spelling tests
+- [x] AI text generation (GPT-5.2)
+- [x] Text deletion
 
-### Individual Learner Management (Admin)
-- [x] **Detailed Learner View**:
-  - Contact details (email, WhatsApp, phone)
-  - Edit contact information
-  - Stats (exercises completed, average score, WPM)
-  - Recent results history
-- [x] **Notification Generator**:
-  - Progress Report (pre-formatted)
-  - Billing Reminder (pre-formatted)
-  - Custom Message
-  - Copy button for WhatsApp sending
-  - No Twilio required - admin copies and sends manually
+### Individual Learner Management
+- [x] Detailed learner profile view
+- [x] Contact details (email, WhatsApp, phone) - editable
+- [x] Progress stats (exercises, average, WPM)
+- [x] Results history
 
-### Auto-Grading System
-- [x] All answers checked against correct answers
-- [x] Score calculation based on correct/incorrect
-- [x] Points system per question
-- [x] Immediate feedback on submission
+### WhatsApp Notification Generator
+- [x] Progress Report template
+- [x] Billing Reminder template
+- [x] Custom message option
+- [x] Copy button for manual WhatsApp sending (no Twilio needed)
 
-### Progress Tracking
-- [x] Learner dashboard with stats
-- [x] Admin view of all learners
-- [x] Exercise completion tracking
-- [x] Average scores
-- [x] WPM tracking
+### Parent Portal (NEW)
+- [x] Unique link per learner generated by admin
+- [x] WhatsApp + OTP verification
+- [x] View child's progress (exercises, scores, reading level)
+- [x] View subscription status
+- [x] Pay subscription directly (R100/month or R399 lifetime)
 
-### Payments (Stripe)
+### School Management
+- [x] School registration form
+- [x] School codes for bulk learner registration
+- [x] Track learners by school
+
+### Payments
 - [x] 7-day free trial
-- [x] Monthly subscription: R100/month
-- [x] Once-off payment: R399 lifetime
+- [x] Monthly: R100/month
+- [x] Lifetime: R399 once-off
+- [x] Stripe integration
 
-## What's Been Implemented
+## How to Use
 
-### January 2026
-- Complete authentication system
-- Basic invitation code system
-- Reading test submission and level calculation
-- Text CRUD operations
-- AI text generation endpoint
-- Audio upload for admin
-- Speech-to-text analysis using OpenAI Whisper
-- Exercise submission and scoring
-- Progress tracking APIs
-- Stripe checkout integration
+### For Learners
+1. Get invitation code from admin OR school code from your school
+2. Go to: https://app-preview-237.preview.emergentagent.com/register
+3. Enter code and fill in details
+4. Complete reading test
+5. Start exercises
 
-### February 24, 2026 (Session 1)
-- **Show/Hide Password Toggle**: Eye icon on password fields
-- **School Registration System**: 
-  - School registration form
-  - Schools management tab in admin
-  - School codes (SCH-XXXXXX format)
+### For Schools
+1. Go to register page → Skool tab
+2. Fill in school details
+3. Admin approves and generates school code
+4. Share code with all learners
 
-### February 24, 2026 (Session 2)
-- **Enhanced Text Creation**:
-  - Question builder with multiple choice/typed answers
-  - Points per question
-  - Preview questions in text list
-- **Audio Upload for Listening/Spelling**:
-  - Upload audio for specific texts
-  - Audio playback on text cards
-- **Individual Learner Detail View**:
-  - Full profile with contact details
-  - Editable contact information
-  - Stats cards (exercises, average, WPM)
-  - Results history
-- **WhatsApp Notification Generator**:
-  - Progress report template
-  - Billing reminder template
-  - Custom message option
-  - Copy button for easy WhatsApp sending
-- **Auto-Grading System**:
-  - Answers checked against correct answers
-  - Score calculation with points system
-  - Graded feedback returned to learner
-- **Enhanced Exercise Interface**:
-  - Multiple choice questions display
-  - Typed answer support
-  - Audio player for listening tests
+### For Parents
+1. Admin generates parent link from learner's profile
+2. Parent receives link via WhatsApp
+3. Parent enters WhatsApp number → receives OTP
+4. Parent can view child's progress and pay subscription
+
+### For Admin
+1. Login at /login → Admin tab
+2. **Skole tab**: Manage school registrations and codes
+3. **Leerders tab**: Click any learner to see full profile + generate parent link
+4. **Tekste tab**: Create texts with questions + upload audio
+5. **Genereer tab**: AI-generate Afrikaans content
 
 ## Technical Stack
-- **Frontend:** React 18, Tailwind CSS, Framer Motion, Sonner
+- **Frontend:** React 18, Tailwind CSS, Framer Motion
 - **Backend:** FastAPI, Motor (async MongoDB)
 - **Database:** MongoDB
 - **AI:** OpenAI GPT-5.2, Whisper
 - **Payments:** Stripe
 - **Hosting:** Emergent Platform
 
-## Admin Credentials
-- Email: admin@leesisduidelik.co.za
-- Password: Admin123!
+## API Endpoints
 
-## API Endpoints (New)
+### Authentication
+- POST /api/auth/admin/login
+- POST /api/auth/learner/login
+- POST /api/auth/learner/register
 
-### Learner Management
-- `GET /api/learners/{id}` - Get detailed learner info
-- `PUT /api/learners/{id}` - Update contact details
+### Schools
+- POST /api/schools/register
+- GET /api/schools
+- POST /api/schools/{id}/generate-code
+- GET /api/school-codes
+
+### Learners
+- GET /api/learners/{id}
+- PUT /api/learners/{id}
+
+### Parent Portal
+- POST /api/parent/generate-link
+- GET /api/parent/links
+- POST /api/parent/request-otp
+- POST /api/parent/verify-otp
+- GET /api/parent/child-progress/{token}
+- POST /api/parent/checkout/{token}
 
 ### Notifications
-- `POST /api/notifications/generate` - Generate WhatsApp message
-- `GET /api/notifications` - Get all notifications
+- POST /api/notifications/generate
+- GET /api/notifications
 
-### Audio
-- `POST /api/texts/{id}/audio` - Upload audio for text
-- `GET /api/audio/text/{filename}` - Serve audio file
-
-## Scalability
-- Hundreds to thousands of concurrent users supported
-- MongoDB for horizontal scaling
-- School codes for bulk registration
+### Texts & Content
+- POST /api/texts
+- GET /api/texts
+- DELETE /api/texts/{id}
+- POST /api/texts/{id}/audio
+- POST /api/texts/generate
 
 ## Prioritized Backlog
 
 ### P0 (Critical) - DONE
-- [x] Core auth flows
-- [x] Reading level test
-- [x] Basic exercises
-- [x] Payment integration
+- [x] Core authentication
+- [x] All 4 exercise types with auto-grading
 - [x] School registration system
-- [x] Question builder with auto-grading
-- [x] Audio upload for listening tests
-- [x] Individual learner management
-- [x] WhatsApp notification generator
+- [x] Parent Portal
+- [x] WhatsApp notifications
+- [x] Payment integration
 
 ### P1 (High Priority)
 - [ ] More Afrikaans content
-- [ ] Reading aloud exercise improvements
-- [ ] Comprehension question AI generation
+- [ ] Email notifications as backup
 
 ### P2 (Medium Priority)
 - [ ] Gamification (badges, streaks)
-- [ ] Parent progress reports (email)
 - [ ] Multiple admin support
-- [ ] Exercise difficulty progression
+- [ ] Difficulty progression
 
 ### P3 (Nice to Have)
 - [ ] Offline mode (PWA)
 - [ ] Push notifications
-- [ ] Social sharing
 - [ ] Leaderboards
 
 ## Next Steps
-1. Upload real Afrikaans content with questions
-2. Record native Afrikaans audio for listening tests
-3. Test school registration with real schools
+1. Upload Afrikaans texts with questions
+2. Record native audio for listening tests
+3. Test with real schools and learners
 4. Monitor subscription conversions
-5. Gather feedback for improvements
