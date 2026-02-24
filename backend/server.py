@@ -1044,6 +1044,221 @@ async def serve_text_audio(filename: str):
     
     return FileResponse(file_path, media_type="audio/mpeg")
 
+# Parent Portal Routes
+@api_router.post("/parent/generate-link")
+async def generate_parent_link(data: ParentLinkCreate, current_user: dict = Depends(get_current_user)):
+    """Admin generates a unique parent link for a learner"""
+    if current_user["user_type"] != "admin":
+        raise HTTPException(status_code=403, detail="Slegs admin toegang")
+    
+    learner = await db.learners.find_one({"id": data.learner_id}, {"_id": 0})
+    if not learner:
+        raise HTTPException(status_code=404, detail="Leerder nie gevind nie")
+    
+    # Generate unique token
+    import secrets
+    parent_token = secrets.token_urlsafe(32)
+    now = datetime.now(timezone.utc).isoformat()
+    
+    parent_link_doc = {
+        "id": str(uuid.uuid4()),
+        "token": parent_token,
+        "learner_id": data.learner_id,
+        "learner_name": f"{learner.get('name', '')} {learner.get('surname', '')}",
+        "verified": False,
+        "verified_whatsapp": None,
+        "created_at": now
+    }
+    
+    await db.parent_links.insert_one(parent_link_doc)
+    
+    return {
+        "token": parent_token,
+        "learner_name": parent_link_doc["learner_name"],
+        "message": "Ouer skakel geskep"
+    }
+
+@api_router.get("/parent/links")
+async def get_parent_links(current_user: dict = Depends(get_current_user)):
+    """Get all parent links (admin only)"""
+    if current_user["user_type"] != "admin":
+        raise HTTPException(status_code=403, detail="Slegs admin toegang")
+    
+    links = await db.parent_links.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return links
+
+@api_router.post("/parent/request-otp")
+async def request_parent_otp(data: ParentOTPRequest):
+    """Parent requests OTP via WhatsApp number"""
+    # Verify token exists
+    link = await db.parent_links.find_one({"token": data.parent_token}, {"_id": 0})
+    if not link:
+        raise HTTPException(status_code=404, detail="Ongeldige skakel")
+    
+    # Generate OTP (6 digits)
+    import random
+    otp = ''.join([str(random.randint(0, 9)) for _ in range(6)])
+    
+    # Store OTP temporarily (expires in 10 minutes)
+    now = datetime.now(timezone.utc)
+    otp_doc = {
+        "parent_token": data.parent_token,
+        "whatsapp_number": data.whatsapp_number,
+        "otp": otp,
+        "created_at": now.isoformat(),
+        "expires_at": (now + timedelta(minutes=10)).isoformat()
+    }
+    
+    # Remove old OTPs for this token
+    await db.parent_otps.delete_many({"parent_token": data.parent_token})
+    await db.parent_otps.insert_one(otp_doc)
+    
+    # Generate WhatsApp message for admin to send
+    learner_name = link.get("learner_name", "")
+    message = f"""🔐 *Lees is Duidelik - Ouer Portaal*
+
+Jou OTP kode is: *{otp}*
+
+Hierdie kode is geldig vir 10 minute.
+
+Gebruik hierdie kode om toegang te kry tot {learner_name} se vordering.
+
+Met vriendelike groete,
+Lees is Duidelik"""
+    
+    return {
+        "message": "OTP gegenereer",
+        "otp_message": message,
+        "whatsapp_number": data.whatsapp_number,
+        "learner_name": learner_name,
+        "otp": otp  # Include OTP so admin can see it and send via WhatsApp
+    }
+
+@api_router.post("/parent/verify-otp")
+async def verify_parent_otp(data: ParentOTPVerify):
+    """Verify OTP and grant parent access"""
+    # Find OTP record
+    otp_record = await db.parent_otps.find_one({
+        "parent_token": data.parent_token,
+        "whatsapp_number": data.whatsapp_number,
+        "otp": data.otp
+    })
+    
+    if not otp_record:
+        raise HTTPException(status_code=400, detail="Ongeldige OTP")
+    
+    # Check if expired
+    expires_at = datetime.fromisoformat(otp_record["expires_at"].replace('Z', '+00:00'))
+    if datetime.now(timezone.utc) > expires_at:
+        raise HTTPException(status_code=400, detail="OTP het verval")
+    
+    # Mark parent link as verified
+    await db.parent_links.update_one(
+        {"token": data.parent_token},
+        {"$set": {"verified": True, "verified_whatsapp": data.whatsapp_number}}
+    )
+    
+    # Clean up OTP
+    await db.parent_otps.delete_many({"parent_token": data.parent_token})
+    
+    # Create parent session token
+    parent_session = create_access_token({
+        "sub": data.parent_token,
+        "user_type": "parent",
+        "whatsapp": data.whatsapp_number
+    })
+    
+    return {
+        "access_token": parent_session,
+        "token_type": "bearer",
+        "message": "Welkom! Jy het nou toegang."
+    }
+
+@api_router.get("/parent/child-progress/{parent_token}")
+async def get_child_progress(parent_token: str):
+    """Get child's progress for parent portal (no auth required if token valid)"""
+    link = await db.parent_links.find_one({"token": parent_token}, {"_id": 0})
+    if not link:
+        raise HTTPException(status_code=404, detail="Ongeldige skakel")
+    
+    learner_id = link["learner_id"]
+    
+    # Get learner info
+    learner = await db.learners.find_one({"id": learner_id}, {"_id": 0, "password_hash": 0})
+    if not learner:
+        raise HTTPException(status_code=404, detail="Leerder nie gevind nie")
+    
+    # Get exercise results
+    results = await db.exercise_results.find({"learner_id": learner_id}, {"_id": 0}).sort("created_at", -1).to_list(50)
+    
+    # Calculate stats
+    total_exercises = len(results)
+    avg_score = sum(r.get("score", 0) for r in results) / total_exercises if total_exercises > 0 else 0
+    reading_results = [r for r in results if r.get("exercise_type") == "reading_aloud"]
+    avg_wpm = sum(r.get("wpm", 0) for r in reading_results) / len(reading_results) if reading_results else 0
+    
+    # Get subscription status
+    subscription = await check_subscription(learner_id)
+    
+    return {
+        "learner": {
+            "name": learner.get("name"),
+            "surname": learner.get("surname"),
+            "grade": learner.get("grade"),
+            "current_reading_level": learner.get("current_reading_level"),
+            "school_name": learner.get("school_name")
+        },
+        "stats": {
+            "exercises_completed": total_exercises,
+            "average_score": round(avg_score, 1),
+            "reading_wpm": round(avg_wpm, 1),
+            "current_level": learner.get("current_reading_level", 1)
+        },
+        "subscription": subscription,
+        "recent_results": results[:10],
+        "link_verified": link.get("verified", False)
+    }
+
+@api_router.post("/parent/checkout/{parent_token}")
+async def parent_checkout(parent_token: str, payment: PaymentRequest, request: Request):
+    """Parent initiates payment for their child's subscription"""
+    link = await db.parent_links.find_one({"token": parent_token}, {"_id": 0})
+    if not link:
+        raise HTTPException(status_code=404, detail="Ongeldige skakel")
+    
+    if payment.package_id not in PACKAGES:
+        raise HTTPException(status_code=400, detail="Ongeldige pakket")
+    
+    package = PACKAGES[payment.package_id]
+    api_key = os.environ.get('STRIPE_API_KEY')
+    
+    host_url = str(request.base_url).rstrip('/')
+    webhook_url = f"{host_url}/api/webhook/stripe"
+    
+    checkout = StripeCheckout(api_key=api_key)
+    session_request = CheckoutSessionRequest(
+        success_url=f"{payment.origin_url}/parent/{parent_token}?payment=success",
+        cancel_url=f"{payment.origin_url}/parent/{parent_token}?payment=cancelled",
+        line_items=[{
+            "price_data": {
+                "currency": "zar",
+                "product_data": {"name": f"Lees is Duidelik - {package['name']}"},
+                "unit_amount": package["price"]
+            },
+            "quantity": 1
+        }],
+        mode="payment",
+        metadata={
+            "learner_id": link["learner_id"],
+            "package_id": payment.package_id,
+            "payment_source": "parent_portal"
+        },
+        webhook_url=webhook_url
+    )
+    
+    session = checkout.create_checkout_session(session_request)
+    return {"checkout_url": session.url}
+
 # Payment Routes
 @api_router.post("/payments/checkout")
 async def create_checkout(payment: PaymentRequest, request: Request, current_user: dict = Depends(get_current_user)):
