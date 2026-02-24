@@ -1026,8 +1026,6 @@ async def upload_text_audio(
 @api_router.get("/audio/text/{filename}")
 async def serve_text_audio(filename: str):
     """Serve audio file for a text"""
-    from fastapi.responses import FileResponse
-    
     file_path = ROOT_DIR / "uploads" / "text_audio" / filename
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="Oudio nie gevind nie")
