@@ -2651,6 +2651,311 @@ const PaymentCancelPage = () => {
   );
 };
 
+// Parent Portal
+const ParentPortal = () => {
+  const { token } = useParams();
+  const [searchParams] = useSearchParams();
+  const [childData, setChildData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [otpStep, setOtpStep] = useState("phone"); // phone, otp, verified
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [otp, setOtp] = useState("");
+  const [otpMessage, setOtpMessage] = useState(null);
+  const [error, setError] = useState("");
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+
+  useEffect(() => {
+    loadChildData();
+    // Check for payment status
+    const paymentStatus = searchParams.get("payment");
+    if (paymentStatus === "success") {
+      toast.success("Betaling suksesvol! Dankie!");
+    }
+  }, [token]);
+
+  const loadChildData = async () => {
+    try {
+      const res = await axios.get(`${API}/parent/child-progress/${token}`);
+      setChildData(res.data);
+      if (res.data.link_verified) {
+        setOtpStep("verified");
+      }
+    } catch (err) {
+      setError("Ongeldige skakel. Kontak asseblief die admin.");
+    }
+    setLoading(false);
+  };
+
+  const requestOTP = async () => {
+    if (!whatsappNumber || whatsappNumber.length < 10) {
+      setError("Voer asseblief 'n geldige WhatsApp nommer in");
+      return;
+    }
+    setError("");
+    try {
+      const res = await axios.post(`${API}/parent/request-otp`, {
+        whatsapp_number: whatsappNumber,
+        parent_token: token
+      });
+      setOtpMessage(res.data);
+      setOtpStep("otp");
+      toast.success("OTP gegenereer! Admin sal dit aan jou stuur.");
+    } catch (err) {
+      setError(err.response?.data?.detail || "Kon nie OTP genereer nie");
+    }
+  };
+
+  const verifyOTP = async () => {
+    setError("");
+    try {
+      const res = await axios.post(`${API}/parent/verify-otp`, {
+        whatsapp_number: whatsappNumber,
+        otp: otp,
+        parent_token: token
+      });
+      toast.success("Welkom! Jy het nou toegang.");
+      setOtpStep("verified");
+      loadChildData();
+    } catch (err) {
+      setError(err.response?.data?.detail || "Ongeldige OTP");
+    }
+  };
+
+  const handleCheckout = async (packageId) => {
+    setCheckoutLoading(true);
+    try {
+      const res = await axios.post(`${API}/parent/checkout/${token}`, {
+        package_id: packageId,
+        origin_url: window.location.origin
+      });
+      window.location.href = res.data.checkout_url;
+    } catch (err) {
+      toast.error("Kon nie betaling begin nie");
+    }
+    setCheckoutLoading(false);
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-primary-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-text-muted">Laai...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error && !childData) {
+    return (
+      <PageTransition>
+        <div className="min-h-screen bg-background flex items-center justify-center p-4">
+          <Card className="text-center max-w-md">
+            <div className="w-20 h-20 bg-accent-100 rounded-full flex items-center justify-center mx-auto mb-6">
+              <X className="w-10 h-10 text-accent-500" />
+            </div>
+            <h1 className="font-heading text-2xl font-bold mb-4">Oeps!</h1>
+            <p className="text-text-secondary">{error}</p>
+          </Card>
+        </div>
+      </PageTransition>
+    );
+  }
+
+  return (
+    <PageTransition>
+      <div className="min-h-screen bg-background">
+        {/* Header */}
+        <div className="bg-white shadow-sm p-4">
+          <div className="max-w-lg mx-auto">
+            <h1 className="font-heading text-xl font-bold text-center text-primary-500">
+              Lees is Duidelik
+            </h1>
+            <p className="text-center text-sm text-text-muted">Ouer Portaal</p>
+          </div>
+        </div>
+
+        <div className="max-w-lg mx-auto p-4 space-y-6">
+          {/* OTP Verification (if not verified) */}
+          {otpStep !== "verified" && (
+            <Card testId="otp-verification">
+              <h2 className="font-heading text-lg font-bold mb-4">Verifieer Jou Toegang</h2>
+              
+              {otpStep === "phone" && (
+                <>
+                  <p className="text-text-secondary text-sm mb-4">
+                    Voer jou WhatsApp nommer in om 'n eenmalige kode te ontvang.
+                  </p>
+                  <Input
+                    label="WhatsApp Nommer"
+                    value={whatsappNumber}
+                    onChange={(e) => setWhatsappNumber(e.target.value)}
+                    placeholder="bv. 0821234567"
+                    testId="parent-whatsapp-input"
+                  />
+                  {error && <p className="text-accent-500 text-sm mb-4">{error}</p>}
+                  <Button onClick={requestOTP} className="w-full" testId="request-otp-btn">
+                    Stuur OTP
+                  </Button>
+                </>
+              )}
+
+              {otpStep === "otp" && (
+                <>
+                  <div className="bg-primary-50 rounded-xl p-4 mb-4">
+                    <p className="text-sm text-primary-700">
+                      <strong>OTP Kode:</strong> {otpMessage?.otp}
+                    </p>
+                    <p className="text-xs text-primary-600 mt-1">
+                      Die admin sal hierdie kode aan jou WhatsApp stuur.
+                    </p>
+                  </div>
+                  <Input
+                    label="Voer OTP Kode In"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value)}
+                    placeholder="6-syfer kode"
+                    testId="otp-input"
+                  />
+                  {error && <p className="text-accent-500 text-sm mb-4">{error}</p>}
+                  <Button onClick={verifyOTP} className="w-full" testId="verify-otp-btn">
+                    Verifieer
+                  </Button>
+                  <button 
+                    onClick={() => setOtpStep("phone")} 
+                    className="w-full text-center text-sm text-text-muted mt-3"
+                  >
+                    Terug
+                  </button>
+                </>
+              )}
+            </Card>
+          )}
+
+          {/* Child Info Card */}
+          {childData && (
+            <>
+              <Card testId="child-info-card">
+                <div className="flex items-center gap-4">
+                  <div className="w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center">
+                    <User className="w-8 h-8 text-primary-500" />
+                  </div>
+                  <div>
+                    <h2 className="font-heading text-xl font-bold">
+                      {childData.learner.name} {childData.learner.surname}
+                    </h2>
+                    <p className="text-text-secondary">
+                      Graad {childData.learner.grade} | 
+                      Leesvlak: Graad {childData.learner.current_reading_level}
+                    </p>
+                    {childData.learner.school_name && (
+                      <p className="text-sm text-text-muted">{childData.learner.school_name}</p>
+                    )}
+                  </div>
+                </div>
+              </Card>
+
+              {/* Stats */}
+              <div className="grid grid-cols-3 gap-4">
+                <Card className="text-center">
+                  <div className="text-3xl font-bold text-primary-500">{childData.stats.exercises_completed}</div>
+                  <div className="text-xs text-text-muted">Oefeninge</div>
+                </Card>
+                <Card className="text-center">
+                  <div className="text-3xl font-bold text-primary-500">{childData.stats.average_score}%</div>
+                  <div className="text-xs text-text-muted">Gemiddeld</div>
+                </Card>
+                <Card className="text-center">
+                  <div className="text-3xl font-bold text-primary-500">{childData.stats.reading_wpm}</div>
+                  <div className="text-xs text-text-muted">WPM</div>
+                </Card>
+              </div>
+
+              {/* Subscription Status */}
+              <Card testId="subscription-card">
+                <h3 className="font-heading font-bold mb-3">Subskripsie Status</h3>
+                <div className={`p-4 rounded-xl ${childData.subscription?.active ? "bg-primary-50" : "bg-accent-50"}`}>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className={`font-semibold ${childData.subscription?.active ? "text-primary-700" : "text-accent-700"}`}>
+                        {childData.subscription?.active ? "Aktief" : "Onaktief"}
+                      </p>
+                      <p className="text-sm text-text-muted">
+                        {childData.subscription?.type === "trial" && `Proeftydperk - ${childData.subscription?.days_left} dae oor`}
+                        {childData.subscription?.type === "monthly" && "Maandelikse subskripsie"}
+                        {childData.subscription?.type === "lifetime" && "Lewenslange toegang"}
+                        {!childData.subscription?.active && "Subskripsie benodig"}
+                      </p>
+                    </div>
+                    {childData.subscription?.active ? (
+                      <Check className="w-8 h-8 text-primary-500" />
+                    ) : (
+                      <X className="w-8 h-8 text-accent-500" />
+                    )}
+                  </div>
+                </div>
+
+                {/* Payment Options */}
+                {(!childData.subscription?.active || childData.subscription?.type === "trial") && (
+                  <div className="mt-4 space-y-3">
+                    <p className="text-sm text-text-secondary">Kies 'n plan om voort te gaan:</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        onClick={() => handleCheckout("monthly")}
+                        disabled={checkoutLoading}
+                        className="p-4 border-2 border-slate-200 rounded-xl hover:border-primary-500 transition-colors"
+                        data-testid="parent-checkout-monthly"
+                      >
+                        <div className="font-bold">R100/maand</div>
+                        <div className="text-xs text-text-muted">Maandeliks</div>
+                      </button>
+                      <button
+                        onClick={() => handleCheckout("lifetime")}
+                        disabled={checkoutLoading}
+                        className="p-4 border-2 border-primary-500 rounded-xl bg-primary-50"
+                        data-testid="parent-checkout-lifetime"
+                      >
+                        <div className="font-bold text-primary-700">R399 eenmalig</div>
+                        <div className="text-xs text-primary-600">Lewenslank</div>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </Card>
+
+              {/* Recent Results */}
+              <Card testId="recent-results">
+                <h3 className="font-heading font-bold mb-3">Onlangse Resultate</h3>
+                {childData.recent_results?.length === 0 ? (
+                  <p className="text-text-muted text-sm">Geen resultate nog nie</p>
+                ) : (
+                  <div className="space-y-2">
+                    {childData.recent_results?.map((result, idx) => (
+                      <div key={result.id || idx} className="flex items-center justify-between py-2 border-b last:border-0">
+                        <div>
+                          <span className="font-medium text-sm capitalize">{result.exercise_type?.replace("_", " ")}</span>
+                          <span className="text-xs text-text-muted ml-2">
+                            {new Date(result.created_at).toLocaleDateString("af-ZA")}
+                          </span>
+                        </div>
+                        <div className={`px-2 py-1 rounded text-sm font-medium ${
+                          result.score >= 70 ? "bg-primary-100 text-primary-700" : "bg-accent-100 text-accent-700"
+                        }`}>
+                          {result.score}%
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            </>
+          )}
+        </div>
+      </div>
+    </PageTransition>
+  );
+};
+
 // Protected Route
 const ProtectedRoute = ({ children, user, loading, requiredType }) => {
   if (loading) {
