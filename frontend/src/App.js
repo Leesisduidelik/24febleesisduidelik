@@ -1970,6 +1970,21 @@ const LearnersTab = ({ learners, setLearners }) => {
                     </div>
                   </div>
                 )}
+                
+                {/* Parent Portal Link Button */}
+                <div className="mt-4 pt-4 border-t">
+                  <button
+                    onClick={generateParentLink}
+                    className="w-full flex items-center justify-center gap-2 p-3 bg-secondary-100 text-secondary-700 rounded-xl hover:bg-secondary-200 transition-colors font-medium"
+                    data-testid="generate-parent-link-btn"
+                  >
+                    <Users className="w-5 h-5" />
+                    Skep Ouer Portaal Skakel
+                  </button>
+                  <p className="text-xs text-text-muted mt-2 text-center">
+                    Stuur hierdie skakel aan die ouer sodat hulle hul kind se vordering kan sien en betaal.
+                  </p>
+                </div>
               </div>
             </Card>
 
