@@ -460,7 +460,7 @@ class LeesIsDuidelikAPITester:
             "parent_phone": "0123456789"
         }
         
-        success, response = self.run_test(
+        success, response_data = self.run_test(
             "Update Learner Contact Details",
             "PUT",
             f"/learners/{learner_id}",
