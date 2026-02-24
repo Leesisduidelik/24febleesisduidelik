@@ -1553,6 +1553,150 @@ const AdminDashboard = ({ onLogout }) => {
             </div>
           )}
 
+          {/* Schools Tab */}
+          {activeTab === "schools" && (
+            <div className="space-y-6">
+              <Card testId="schools-info">
+                <h3 className="font-heading font-bold mb-4">Skole Bestuur</h3>
+                <p className="text-text-secondary mb-4">
+                  Hier kan jy skool registrasies sien en skoolkodes skep wat veelvuldige leerders kan gebruik om te registreer.
+                </p>
+                <div className="bg-slate-50 rounded-xl p-4">
+                  <p className="text-sm"><strong>Gelyktydige Toegang:</strong> Die platform kan honderde leerders gelyktydig hanteer. Elke skool kry 'n unieke kode wat hul leerders kan deel.</p>
+                </div>
+              </Card>
+
+              {/* School Code Generator */}
+              {schools.length > 0 && (
+                <Card testId="generate-school-code-form">
+                  <h3 className="font-heading font-bold mb-4">Skep Skoolkode</h3>
+                  <div className="grid md:grid-cols-2 gap-4">
+                    <div className="mb-4">
+                      <label className="block text-sm font-semibold text-text-secondary mb-2">Kies Skool</label>
+                      <select
+                        className="input-field"
+                        value={schoolCodeForm.school_id}
+                        onChange={(e) => setSchoolCodeForm({...schoolCodeForm, school_id: e.target.value})}
+                        data-testid="school-select"
+                      >
+                        <option value="">Kies 'n skool...</option>
+                        {schools.filter(s => s.status === "pending" || !s.school_code).map(s => (
+                          <option key={s.id} value={s.id}>{s.school_name}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="mb-4">
+                      <label className="block text-sm font-semibold text-text-secondary mb-2">Maksimum Leerders</label>
+                      <select
+                        className="input-field"
+                        value={schoolCodeForm.max_uses}
+                        onChange={(e) => setSchoolCodeForm({...schoolCodeForm, max_uses: parseInt(e.target.value)})}
+                        data-testid="max-uses-select"
+                      >
+                        <option value={50}>50 leerders</option>
+                        <option value={100}>100 leerders</option>
+                        <option value={200}>200 leerders</option>
+                        <option value={500}>500 leerders</option>
+                        <option value={1000}>1000 leerders</option>
+                      </select>
+                    </div>
+                  </div>
+                  <Button 
+                    onClick={async () => {
+                      if (!schoolCodeForm.school_id) {
+                        toast.error("Kies eers 'n skool");
+                        return;
+                      }
+                      try {
+                        const res = await api.post(`/schools/${schoolCodeForm.school_id}/generate-code`, schoolCodeForm);
+                        toast.success(`Skoolkode geskep: ${res.data.code}`);
+                        const [schoolsRes, codesRes] = await Promise.all([api.get("/schools"), api.get("/school-codes")]);
+                        setSchools(schoolsRes.data);
+                        setSchoolCodes(codesRes.data);
+                      } catch (err) {
+                        toast.error("Kon nie kode skep nie");
+                      }
+                    }}
+                    className="mt-2" 
+                    testId="generate-school-code-btn"
+                  >
+                    Skep Skoolkode
+                  </Button>
+                </Card>
+              )}
+
+              {/* Active School Codes */}
+              <h3 className="font-heading font-bold">Aktiewe Skoolkodes</h3>
+              <div className="space-y-4">
+                {schoolCodes.length === 0 ? (
+                  <Card><p className="text-text-muted">Geen skoolkodes geskep nie</p></Card>
+                ) : (
+                  schoolCodes.map(code => (
+                    <Card key={code.code} testId={`school-code-${code.code}`}>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="flex items-center gap-3">
+                            <span className="font-mono text-lg font-bold bg-primary-100 px-3 py-1 rounded text-primary-700">{code.code}</span>
+                            <span className="text-xs bg-slate-100 px-2 py-1 rounded-full">
+                              {code.uses}/{code.max_uses} gebruik
+                            </span>
+                          </div>
+                          <p className="text-sm font-medium mt-1">{code.school_name}</p>
+                        </div>
+                        <button
+                          onClick={() => {
+                            navigator.clipboard.writeText(`${window.location.origin}/register?code=${code.code}`);
+                            toast.success("Skakel gekopieer!");
+                          }}
+                          className="p-2 text-primary-500 hover:bg-primary-50 rounded-lg flex items-center gap-2"
+                          data-testid={`copy-school-code-${code.code}`}
+                        >
+                          <Copy className="w-5 h-5" /> Kopieer
+                        </button>
+                      </div>
+                    </Card>
+                  ))
+                )}
+              </div>
+
+              {/* Pending School Registrations */}
+              <h3 className="font-heading font-bold mt-8">Skool Registrasies</h3>
+              <div className="space-y-4">
+                {schools.length === 0 ? (
+                  <Card><p className="text-text-muted">Geen skool registrasies ontvang nie</p></Card>
+                ) : (
+                  schools.map(school => (
+                    <Card key={school.id} testId={`school-${school.id}`}>
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <div className="flex items-center gap-3">
+                            <Building2 className="w-5 h-5 text-primary-500" />
+                            <h4 className="font-semibold">{school.school_name}</h4>
+                            <span className={`text-xs px-2 py-1 rounded-full ${
+                              school.status === "approved" ? "bg-primary-100 text-primary-700" :
+                              school.status === "rejected" ? "bg-accent-100 text-accent-700" :
+                              "bg-secondary-100 text-secondary-700"
+                            }`}>
+                              {school.status === "approved" ? "Goedgekeur" : school.status === "rejected" ? "Afgekeur" : "Hangende"}
+                            </span>
+                          </div>
+                          <div className="mt-2 text-sm text-text-secondary grid grid-cols-2 gap-2">
+                            <p><strong>Kontak:</strong> {school.contact_person}</p>
+                            <p><strong>E-pos:</strong> {school.contact_email}</p>
+                            <p><strong>WhatsApp:</strong> {school.contact_whatsapp}</p>
+                            <p><strong>Leerders:</strong> {school.learner_count}+</p>
+                            {school.principal_contact && <p><strong>Hoof:</strong> {school.principal_contact}</p>}
+                            {school.school_code && <p><strong>Kode:</strong> {school.school_code}</p>}
+                          </div>
+                        </div>
+                      </div>
+                    </Card>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Invitations Tab */}
           {activeTab === "invitations" && (
             <div className="space-y-6">
@@ -1607,7 +1751,7 @@ const AdminDashboard = ({ onLogout }) => {
                                 title="Kopieer skakel"
                                 data-testid={`copy-invite-${inv.code}`}
                               >
-                                <ChevronRight className="w-5 h-5" />
+                                <Copy className="w-5 h-5" />
                               </button>
                               <button
                                 onClick={() => handleDeleteInvitation(inv.code)}
@@ -1617,7 +1761,7 @@ const AdminDashboard = ({ onLogout }) => {
                                 <X className="w-5 h-5" />
                               </button>
                             </>
-                          )}
+                          )}}
                         </div>
                       </div>
                     </Card>
