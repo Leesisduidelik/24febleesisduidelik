@@ -8,7 +8,7 @@ import {
   BookOpen, Mic, Headphones, Edit3, Home, User, Award, 
   LogOut, Settings, Users, FileText, Upload, ChevronRight,
   Play, Pause, Check, X, Timer, Star, TrendingUp, Volume2,
-  CreditCard, Menu, ArrowLeft
+  CreditCard, Menu, ArrowLeft, Eye, EyeOff, Building2, Copy, Phone, Mail
 } from "lucide-react";
 import "@/index.css";
 
