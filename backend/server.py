@@ -117,6 +117,21 @@ class PaymentRequest(BaseModel):
     package_id: str
     origin_url: str
 
+class SchoolRegistration(BaseModel):
+    school_name: str
+    contact_person: str
+    contact_email: str
+    contact_whatsapp: str
+    contact_phone: Optional[str] = None
+    principal_contact: Optional[str] = None
+    school_email: Optional[str] = None
+    learner_count: int = 10
+
+class SchoolCodeCreate(BaseModel):
+    school_id: str
+    max_uses: int = 100
+    note: Optional[str] = None
+
 # Helper Functions
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
