@@ -387,9 +387,8 @@ const LoginPage = ({ onLogin }) => {
                 testId="username-input"
               />
             )}
-            <Input
+            <PasswordInput
               label="Wagwoord"
-              type="password"
               value={form.password}
               onChange={(e) => setForm({...form, password: e.target.value})}
               required
